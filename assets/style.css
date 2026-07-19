@@ -1,0 +1,951 @@
+/* Import Inter Font */
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+
+/* Global Canvas & Layout Overrides */
+html, body, [data-testid="stAppViewContainer"], [data-testid="stHeader"] {
+    background-color: #FFFFFF !important;
+    color: #111111 !important;
+    font-family: 'Inter', sans-serif !important;
+}
+
+/* Sidebar Styling - Clean White with Soft Border */
+[data-testid="stSidebar"] {
+    background-color: #FFFFFF !important;
+    border-right: 1px solid #E5E7EB !important;
+}
+
+[data-testid="stSidebar"] [data-testid="stMarkdown"] h2, 
+[data-testid="stSidebar"] [data-testid="stMarkdown"] h3, 
+[data-testid="stSidebar"] .stCaption {
+    color: #6B7280 !important;
+    font-size: 11px !important;
+    font-weight: 600 !important;
+    text-transform: uppercase !important;
+    letter-spacing: 0.08em !important;
+    margin-top: 24px !important;
+    margin-bottom: 12px !important;
+    opacity: 1.0 !important;
+}
+
+/* Custom Scrollbars */
+::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+}
+::-webkit-scrollbar-track {
+    background: #FFFFFF;
+}
+::-webkit-scrollbar-thumb {
+    background: #E5E7EB;
+    border-radius: 3px;
+}
+::-webkit-scrollbar-thumb:hover {
+    background: #6B7280;
+}
+
+/* Premium Card White Minimalist Styles - 16px border radius */
+.premium-card {
+    background: #FFFFFF !important;
+    border: 1px solid #E5E7EB !important;
+    border-radius: 16px !important;
+    padding: 28px !important;
+    margin-bottom: 24px !important;
+    box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.05), 0 1px 2px 0 rgba(0, 0, 0, 0.03) !important;
+    transition: all 0.2s ease !important;
+}
+
+.premium-card:hover {
+    border-color: #D1D5DB !important;
+    box-shadow: 0 4px 12px 0 rgba(0, 0, 0, 0.05) !important;
+}
+
+/* 6 Premium KPI Grid & Cards */
+.kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 18px;
+    margin-bottom: 28px;
+    width: 100%;
+}
+
+.kpi-card {
+    background: #FFFFFF;
+    border: 1px solid #E5E7EB;
+    border-radius: 16px;
+    padding: 24px;
+    position: relative;
+    overflow: hidden;
+    transition: all 0.2s ease;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.02);
+}
+
+.kpi-card:hover {
+    transform: translateY(-2px);
+    border-color: #111111;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
+}
+
+.kpi-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    color: #6B7280;
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+}
+
+.kpi-value {
+    font-size: 26px;
+    font-weight: 700;
+    color: #111111;
+    margin-top: 8px;
+    margin-bottom: 4px;
+    letter-spacing: -0.02em;
+}
+
+.kpi-delta {
+    font-size: 12px;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.kpi-delta.positive {
+    color: #10B981;
+}
+
+.kpi-delta.negative {
+    color: #EF4444;
+}
+
+/* User Profile Card inside Sidebar */
+.user-profile-box {
+    background: #FFFFFF;
+    border: 1px solid #E5E7EB;
+    padding: 12px 14px;
+    border-radius: 12px;
+    margin-bottom: 20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.02);
+}
+
+.user-info-inner {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    overflow: hidden;
+}
+
+.user-avatar {
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    background: #111111;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 700;
+    color: #FFFFFF;
+    font-size: 12px;
+}
+
+.user-details {
+    overflow: hidden;
+}
+
+.user-email {
+    font-size: 13px;
+    font-weight: 700;
+    color: #111111;
+    text-overflow: ellipsis;
+    overflow: hidden;
+    white-space: nowrap;
+}
+
+.user-role {
+    font-size: 11px;
+    font-weight: 500;
+    color: #6B7280;
+    margin-top: 1px;
+}
+
+/* Force all sidebar elements to have full opacity and remove low brightness filters */
+[data-testid="stSidebar"] a,
+[data-testid="stSidebar"] div,
+[data-testid="stSidebar"] p,
+[data-testid="stSidebar"] span,
+[data-testid="stSidebar"] svg,
+[data-testid="stSidebar"] ul,
+[data-testid="stSidebar"] li {
+    opacity: 1.0 !important;
+    filter: none !important;
+}
+
+/* Modern Navigation Links Sidebar */
+/* Old Sidebar styling rules removed in favor of clean button layout */
+
+/* Premium Export & Clean Layout Items */
+.premium-icon-box {
+    width: 36px;
+    height: 36px;
+    border-radius: 8px;
+    background-color: #F3F4F6;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 16px;
+    margin-bottom: 12px;
+}
+
+.checkmark-list {
+    list-style: none;
+    padding-left: 0;
+    margin-top: 16px;
+    margin-bottom: 0;
+}
+
+.checkmark-list li {
+    font-size: 12px;
+    color: #4B5563;
+    margin-bottom: 6px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.checkmark-list li::before {
+    content: "—";
+    color: #111111;
+    font-weight: 700;
+}
+
+/* Modern Minimalist Tables Override */
+[data-testid="stTable"] table {
+    border-collapse: collapse !important;
+    width: 100% !important;
+    background-color: #FFFFFF !important;
+    border-radius: 12px !important;
+    overflow: hidden !important;
+    border: 1px solid #E5E7EB !important;
+}
+
+[data-testid="stTable"] th {
+    background-color: #F8FAFC !important;
+    color: #374151 !important;
+    font-weight: 600 !important;
+    font-size: 12px !important;
+    text-transform: uppercase !important;
+    letter-spacing: 0.05em !important;
+    padding: 12px 16px !important;
+    border-bottom: 1px solid #E5E7EB !important;
+}
+
+[data-testid="stTable"] td {
+    padding: 12px 16px !important;
+    color: #4B5563 !important;
+    border-bottom: 1px solid #E5E7EB !important;
+    font-size: 13px !important;
+}
+
+[data-testid="stTable"] tr:hover {
+    background-color: #F9FAFB !important;
+}
+
+/* Status Badge */
+.status-badge {
+    padding: 4px 10px;
+    border-radius: 12px;
+    font-size: 11px;
+    font-weight: 600;
+    display: inline-block;
+}
+
+.status-completed {
+    background-color: #F3F4F6 !important;
+    color: #111111 !important;
+    border: 1px solid #E5E7EB !important;
+}
+
+.status-pending {
+    background-color: #FFFBEB !important;
+    color: #D97706 !important;
+    border: 1px solid #FDE68A !important;
+}
+
+.status-failed {
+    background-color: #FEF2F2 !important;
+    color: #EF4444 !important;
+    border: 1px solid #FEE2E2 !important;
+}
+
+/* Mock Workspace Header Bar */
+.workspace-header-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background-color: #FFFFFF;
+    border-bottom: 1px solid #E5E7EB;
+    padding: 12px 24px;
+    margin: -36px -24px 24px -24px;
+}
+
+.search-container {
+    display: flex;
+    align-items: center;
+    background-color: #F3F4F6;
+    border-radius: 6px;
+    padding: 4px 10px;
+    width: 240px;
+}
+
+.search-input-mock {
+    border: none;
+    background: transparent;
+    font-size: 12px;
+    color: #6B7280;
+    margin-left: 6px;
+    outline: none;
+}
+
+.header-actions {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+}
+
+.header-avatar {
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    background-color: #111111;
+    color: #FFFFFF;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 12px;
+}
+
+/* Premium Drag & Drop Area Light Minimalist */
+.premium-dropzone {
+    border: 2px dashed #D1D5DB;
+    border-radius: 16px;
+    background: #FFFFFF;
+    padding: 40px 20px;
+    text-align: center;
+    transition: all 0.2s ease;
+    cursor: pointer;
+    margin-bottom: 24px;
+}
+
+.premium-dropzone:hover {
+    border-color: #111111;
+    background: #F8FAFC;
+}
+
+/* Toggle Operation Cards Light */
+.operation-toggle-card {
+    background: #FFFFFF;
+    border: 1px solid #E5E7EB;
+    border-radius: 12px;
+    padding: 16px 20px;
+    margin-bottom: 12px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    transition: border-color 0.2s ease;
+}
+
+.operation-toggle-card:hover {
+    border-color: #9CA3AF;
+}
+
+/* Decision Recommendation Minimal Business Cards */
+.decision-card {
+    background: #FFFFFF;
+    border: 1px solid #E5E7EB;
+    border-radius: 16px;
+    padding: 24px;
+    margin-bottom: 20px;
+    position: relative;
+    transition: all 0.2s ease;
+}
+
+.decision-card:hover {
+    border-color: #111111;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
+}
+
+.decision-priority-tag {
+    position: absolute;
+    top: 24px;
+    right: 24px;
+    padding: 4px 10px;
+    border-radius: 6px;
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+}
+
+.priority-high {
+    background-color: #FEF2F2;
+    color: #EF4444;
+    border: 1px solid #FEE2E2;
+}
+
+.priority-medium {
+    background-color: #FFFBEB;
+    color: #D97706;
+    border: 1px solid #FDE68A;
+}
+
+.priority-low {
+    background-color: #F3F4F6;
+    color: #111111;
+    border: 1px solid #E5E7EB;
+}
+
+/* Timeline Layout Light */
+.timeline-container {
+    border-left: 2px solid #E5E7EB;
+    padding-left: 24px;
+    margin-left: 8px;
+    margin-top: 16px;
+}
+
+.timeline-item {
+    position: relative;
+    margin-bottom: 24px;
+}
+
+.timeline-item::before {
+    content: '';
+    position: absolute;
+    left: -31px;
+    top: 4px;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background-color: #111111;
+    border: 2px solid #FFFFFF;
+}
+
+/* Tab Overrides Light */
+.stTabs [data-baseweb="tab-list"] {
+    gap: 8px !important;
+    background-color: transparent !important;
+    padding: 0 !important;
+}
+
+.stTabs [data-baseweb="tab"] {
+    background-color: #FFFFFF !important;
+    border: 1px solid #E5E7EB !important;
+    color: #6B7280 !important;
+    border-radius: 6px 6px 0 0 !important;
+    padding: 10px 16px !important;
+    font-weight: 600 !important;
+}
+
+.stTabs [data-baseweb="tab"][aria-selected="true"] {
+    background-color: #4F46E5 !important;
+    color: #FFFFFF !important;
+    border-color: #4F46E5 !important;
+}
+
+/* Input Fields overrides Light */
+.stTextInput input, .stTextArea textarea, .stSelectbox [data-baseweb="select"] {
+    background-color: #FFFFFF !important;
+    color: #111111 !important;
+    border: 1px solid #D1D5DB !important;
+    border-radius: 8px !important;
+    height: 48px !important;
+}
+
+/* Button overrides - Solid Accent details */
+button[kind="primary"], .stButton > button {
+    background: #4F46E5 !important;
+    color: #FFFFFF !important;
+    border: 1px solid #4F46E5 !important;
+    border-radius: 8px !important;
+    padding: 10px 20px !important;
+    font-weight: 600 !important;
+    box-shadow: none !important;
+    transition: all 0.15s ease !important;
+}
+
+button[kind="primary"]:hover, .stButton > button:hover {
+    background: #4338CA !important;
+    border-color: #4338CA !important;
+}
+
+/* Secondary Button Custom Style */
+.secondary-btn-mock button {
+    background: #FFFFFF !important;
+    color: #374151 !important;
+    border: 1px solid #D1D5DB !important;
+    border-radius: 8px !important;
+}
+.secondary-btn-mock button:hover {
+    background: #F9FAFB !important;
+    border-color: #9CA3AF !important;
+}
+
+/* Sidebar Navigation Buttons */
+[data-testid="stSidebar"] .stButton > button {
+    background-color: #FFFFFF !important;
+    background: #FFFFFF !important;
+    color: #111111 !important;
+    border: 1px solid transparent !important;
+    text-align: left !important;
+    justify-content: flex-start !important;
+    padding: 8px 12px !important;
+    font-size: 14px !important;
+    font-weight: 600 !important;
+    border-radius: 8px !important;
+    margin: 2px 0 !important;
+    box-shadow: none !important;
+}
+[data-testid="stSidebar"] .stButton > button p,
+[data-testid="stSidebar"] .stButton > button span {
+    font-weight: 600 !important;
+    color: #111111 !important;
+}
+[data-testid="stSidebar"] .stButton > button:hover {
+    background-color: #F1F5F9 !important;
+    background: #F1F5F9 !important;
+    color: #000000 !important;
+    border-color: transparent !important;
+}
+[data-testid="stSidebar"] .stButton > button:hover p,
+[data-testid="stSidebar"] .stButton > button:hover span {
+    color: #000000 !important;
+}
+
+/* Active Navigation Item Grayscale styling with Hover Effect */
+.active-nav-item {
+    background-color: #F3F4F6 !important;
+    border-left: 4px solid #111111 !important;
+    border-radius: 0 8px 8px 0 !important;
+    padding: 8px 12px !important;
+    margin: 2px 0 2px -4px !important;
+    font-size: 14px !important;
+    font-weight: 700 !important;
+    color: #111111 !important;
+    cursor: pointer !important;
+    transition: background-color 0.15s ease !important;
+}
+
+.active-nav-item:hover {
+    background-color: #E5E7EB !important;
+}
+
+/* --- Full Screen Center Login UI Overrides (Minimalist Grayscale Theme) --- */
+
+/* Hide sidebar and header completely on login page */
+body:has(.login-container) [data-testid="stSidebar"] {
+    display: none !important;
+}
+body:has(.login-container) [data-testid="stHeader"] {
+    display: none !important;
+}
+body:has(.login-container) [data-testid="stAppViewContainer"] {
+    padding-left: 0 !important;
+}
+body:has(.login-container) [data-testid="stMainBlockContainer"] {
+    max-width: 800px !important;
+    margin: 0 auto !important;
+    padding: 60px 20px !important;
+}
+
+/* Custom Top Header */
+.login-top-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0 0 40px 0;
+    border-bottom: 1px solid #E5E7EB;
+    background: transparent;
+    width: 100%;
+    margin-bottom: 40px;
+}
+
+/* Background clean minimalist dot grid pattern */
+.futuristic-bg-wrapper {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100vw;
+    height: 100vh;
+    background-color: #FAFAFA;
+    background-image: radial-gradient(#E5E7EB 1px, transparent 1px);
+    background-size: 20px 20px;
+    z-index: -2;
+    overflow: hidden;
+}
+
+/* Login Wrapper layout */
+.login-container {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    align-items: center;
+    justify-content: center;
+    padding-top: 10px;
+}
+
+/* Centered Grayscale Login Card */
+body:has(.login-container) [data-testid="column"]:has(input) {
+    background: #FFFFFF !important;
+    border: 1px solid #E5E7EB !important;
+    border-radius: 12px !important;
+    padding: 40px !important;
+    box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.03), 0 10px 15px -3px rgba(0, 0, 0, 0.05) !important;
+    width: 100% !important;
+    max-width: 460px !important;
+    margin: 0 auto !important;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+body:has(.login-container) [data-testid="column"]:has(input):hover {
+    border-color: #D1D5DB !important;
+    box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.08) !important;
+}
+
+/* Scoped segmented switch tab styling */
+body:has(.login-container) .stTabs [data-baseweb="tab-list"] {
+    background-color: #F3F4F6 !important;
+    border: 1px solid #E5E7EB !important;
+    border-radius: 8px !important;
+    padding: 4px !important;
+    display: flex !important;
+    gap: 4px !important;
+    margin-bottom: 24px !important;
+}
+
+body:has(.login-container) .stTabs [data-baseweb="tab"] {
+    background-color: transparent !important;
+    border: none !important;
+    color: #6B7280 !important;
+    border-radius: 6px !important;
+    padding: 8px 16px !important;
+    font-weight: 600 !important;
+    font-size: 13px !important;
+    flex: 1 !important;
+    text-align: center !important;
+}
+
+body:has(.login-container) .stTabs [data-baseweb="tab"][aria-selected="true"] {
+    background-color: #FFFFFF !important;
+    color: #111111 !important;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05) !important;
+}
+
+/* Add email envelope icon to login text input */
+body:has(.login-container) div[data-testid="stTextInput"]:has(input[placeholder="user@company.com"]) input {
+    padding-left: 36px !important;
+    background-image: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="%239CA3AF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-mail"><rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg>') !important;
+    background-repeat: no-repeat !important;
+    background-position: 12px center !important;
+}
+
+/* Add lock icon to login password input */
+body:has(.login-container) div[data-testid="stTextInput"]:has(input[type="password"]) input {
+    padding-left: 36px !important;
+    background-image: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="%239CA3AF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-lock"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>') !important;
+    background-repeat: no-repeat !important;
+    background-position: 12px center !important;
+}
+
+/* Form headers style spacing in login container */
+.form-label {
+    font-size: 13px !important;
+    font-weight: 600 !important;
+    color: #111111 !important;
+    margin-bottom: 6px !important;
+    margin-top: 12px !important;
+    text-align: left !important;
+}
+
+/* Primary Button Styling - Minimalist Grayscale (Apple Style) */
+body:has(.login-container) .stButton > button {
+    background: #111111 !important;
+    color: #FFFFFF !important;
+    border: 1px solid #111111 !important;
+    border-radius: 6px !important;
+    padding: 10px 20px !important;
+    font-weight: 600 !important;
+    font-size: 14px !important;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05) !important;
+    transition: all 0.2s ease !important;
+}
+body:has(.login-container) .stButton > button:hover {
+    background: #333333 !important;
+    border-color: #333333 !important;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.08) !important;
+}
+body:has(.login-container) .stButton > button p,
+body:has(.login-container) .stButton > button span,
+body:has(.login-container) .stButton > button div {
+    color: #FFFFFF !important;
+    margin: 0 !important;
+    padding: 0 !important;
+}
+
+/* Custom Forgot Password Link button overrides */
+.forgot-pwd-container button {
+    background: transparent !important;
+    border: none !important;
+    color: #6B7280 !important;
+    font-size: 13px !important;
+    font-weight: 600 !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    box-shadow: none !important;
+    cursor: pointer !important;
+    text-decoration: none !important;
+    width: auto !important;
+    min-height: auto !important;
+    display: inline-block !important;
+    line-height: inherit !important;
+}
+.forgot-pwd-container button:hover, .forgot-pwd-container button:focus {
+    color: #111111 !important;
+    background: transparent !important;
+    text-decoration: underline !important;
+    box-shadow: none !important;
+    border: none !important;
+}
+
+/* Specificity fix for inline buttons inside col_right */
+body:has(.login-container) .forgot-pwd-container button,
+body:has(.login-container) .forgot-pwd-container .stButton > button {
+    background: transparent !important;
+    border: none !important;
+    color: #6B7280 !important;
+    font-size: 13px !important;
+    font-weight: 600 !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    box-shadow: none !important;
+    cursor: pointer !important;
+    text-decoration: none !important;
+    width: auto !important;
+    min-height: auto !important;
+    display: inline-block !important;
+    line-height: inherit !important;
+}
+
+body:has(.login-container) .forgot-pwd-container button:hover,
+body:has(.login-container) .forgot-pwd-container .stButton > button:hover,
+body:has(.login-container) .forgot-pwd-container button:focus,
+body:has(.login-container) .forgot-pwd-container .stButton > button:focus {
+    color: #111111 !important;
+    background: transparent !important;
+    text-decoration: underline !important;
+    box-shadow: none !important;
+    border: none !important;
+}
+
+/* Inputs Active/Placeholder colors override */
+body:has(.login-container) input::placeholder {
+    color: #9CA3AF !important;
+    opacity: 1.0 !important;
+}
+
+body:has(.login-container) input {
+    color: #111111 !important;
+}
+
+/* ── Dataset Library Card Inner Elements ── */
+.ds-card-filename {
+    font-size: 13px;
+    font-weight: 700;
+    color: #111111;
+    margin-top: 10px;
+    margin-bottom: 2px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.ds-card-time {
+    font-size: 11px;
+    color: #9CA3AF;
+    margin-bottom: 14px;
+}
+
+.ds-card-meta-grid {
+    border-top: 1px solid #F3F4F6;
+    padding-top: 12px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px 12px;
+}
+
+.ds-card-meta-label {
+    font-size: 9px;
+    font-weight: 700;
+    color: #9CA3AF;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    margin-bottom: 2px;
+    display: block;
+}
+
+.ds-card-meta-value {
+    font-size: 13px;
+    font-weight: 700;
+    color: #111111;
+}
+
+.ds-status-active { color: #10B981; font-size: 13px; font-weight: 700; }
+.ds-status-inactive { color: #9CA3AF; font-size: 13px; font-weight: 700; }
+.ds-status-dot-active { width: 6px; height: 6px; border-radius: 50%; background: #10B981; display: inline-block; margin-right: 5px; }
+.ds-status-dot-inactive { width: 6px; height: 6px; border-radius: 50%; background: #9CA3AF; display: inline-block; margin-right: 5px; }
+
+/* ── Section Divider ── */
+.section-divider {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin: 32px 0 20px 0;
+}
+.section-divider-line {
+    height: 1px;
+    flex: 1;
+    background: #E5E7EB;
+}
+.section-divider-label {
+    font-size: 11px;
+    font-weight: 700;
+    color: #6B7280;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    white-space: nowrap;
+}
+
+/* ── Preview KPI Metric Cards ── */
+.preview-kpi-card {
+    background: #FFFFFF;
+    border: 1px solid #E5E7EB;
+    border-radius: 16px;
+    padding: 20px 24px;
+    text-align: center;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.02);
+}
+.preview-kpi-label {
+    font-size: 10px;
+    font-weight: 700;
+    color: #9CA3AF;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    margin-bottom: 6px;
+}
+.preview-kpi-value {
+    font-size: 24px;
+    font-weight: 700;
+    color: #111111;
+    letter-spacing: -0.02em;
+}
+.preview-kpi-value-warn {
+    font-size: 24px;
+    font-weight: 700;
+    color: #EF4444;
+    letter-spacing: -0.02em;
+}
+.preview-kpi-value-ok {
+    font-size: 24px;
+    font-weight: 700;
+    color: #10B981;
+    letter-spacing: -0.02em;
+}
+
+/* ── Empty Library State ── */
+.empty-library {
+    text-align: center;
+    padding: 48px 28px;
+}
+.empty-library-title {
+    font-size: 15px;
+    font-weight: 700;
+    color: #374151;
+    margin-bottom: 6px;
+}
+.empty-library-sub {
+    font-size: 13px;
+    color: #9CA3AF;
+}
+
+/* ShopSense authentication experience */
+body:has(.login-shell-anchor) [data-testid="stSidebar"],
+body:has(.login-shell-anchor) [data-testid="stHeader"],
+body:has(.login-shell-anchor) [data-testid="stToolbar"] { display: none !important; }
+body:has(.login-shell-anchor) [data-testid="stAppViewContainer"] { background: #f7f8fa !important; }
+body:has(.login-shell-anchor) [data-testid="stMainBlockContainer"] { max-width: 1180px !important; width: 100% !important; min-height: 100vh; margin: 0 auto !important; padding: 48px 32px !important; }
+body:has(.login-shell-anchor) [data-testid="stMainBlockContainer"] > div { width: 100%; }
+body:has(.login-shell-anchor) [data-testid="stHorizontalBlock"]:has(.login-intro) { align-items: center; gap: 72px !important; }
+
+.login-intro { max-width: 560px; padding: 44px 24px 44px 4px; }
+.brand-lockup { display: flex; align-items: center; gap: 10px; color: #172033; font-size: 18px; font-weight: 800; }
+.brand-mark { display: inline-flex; width: 34px; height: 34px; align-items: center; justify-content: center; border-radius: 8px; background: #172033; color: #ffffff; font-size: 15px; }
+.login-eyebrow { margin-top: 74px; color: #347a6f; font-size: 11px; font-weight: 800; letter-spacing: 0; }
+.login-intro h1 { max-width: 540px; margin: 16px 0; color: #172033; font-size: 42px; font-weight: 800; line-height: 1.1; letter-spacing: 0; }
+.login-intro > p { max-width: 470px; margin: 0; color: #667085; font-size: 16px; line-height: 1.65; }
+.login-proof-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; max-width: 510px; margin-top: 46px; }
+.login-proof-grid > div { border-top: 1px solid #dce1e8; padding-top: 12px; }
+.login-proof-grid strong, .login-proof-grid span { display: block; }
+.login-proof-grid strong { color: #172033; font-size: 14px; }
+.login-proof-grid span { margin-top: 2px; color: #667085; font-size: 13px; }
+
+body:has(.login-shell-anchor) [data-testid="stVerticalBlockBorderWrapper"]:has(.login-panel-anchor) { box-sizing: border-box; width: 100%; max-width: 435px; margin-left: auto; border: 1px solid #dce1e8 !important; border-radius: 8px !important; background: #ffffff; box-shadow: 0 18px 45px rgba(23, 32, 51, 0.08); }
+body:has(.login-shell-anchor) [data-testid="stVerticalBlockBorderWrapper"]:has(.login-panel-anchor) > div { box-sizing: border-box; padding: 30px !important; }
+.login-form-heading { margin-bottom: 28px; }
+.login-form-heading h2 { margin: 0 0 8px; color: #172033; font-size: 26px; font-weight: 800; letter-spacing: 0; }
+.login-form-heading p { margin: 0; color: #667085; font-size: 14px; line-height: 1.5; }
+body:has(.login-shell-anchor) [data-testid="stTextInput"] { margin-bottom: 5px; }
+body:has(.login-shell-anchor) [data-testid="stTextInput"] label { color: #344054 !important; font-size: 13px !important; font-weight: 700 !important; }
+body:has(.login-shell-anchor) [data-testid="stTextInput"] input { box-sizing: border-box; width: 100% !important; max-width: 100% !important; height: 44px; border: 1px solid #cfd6df !important; border-radius: 6px !important; color: #172033 !important; font-size: 14px !important; }
+body:has(.login-shell-anchor) [data-testid="stTextInput"] input:focus { border-color: #347a6f !important; box-shadow: 0 0 0 3px rgba(52, 122, 111, 0.14) !important; }
+body:has(.login-shell-anchor) [data-testid="stCheckbox"] label { color: #475467 !important; font-size: 13px !important; }
+body:has(.login-shell-anchor) .stButton > button { min-height: 42px; border-radius: 6px !important; font-size: 14px !important; font-weight: 700 !important; }
+.login-secondary-action { margin: 22px 0 4px; color: #667085; font-size: 13px; text-align: center; }
+.login-security-note { margin-top: 26px; color: #98a2b3; font-size: 12px; text-align: center; }
+
+@media (max-width: 760px) {
+    body:has(.login-shell-anchor) [data-testid="stMainBlockContainer"] { display: block; padding: 24px 18px !important; }
+    body:has(.login-shell-anchor) [data-testid="stHorizontalBlock"]:has(.login-intro) { gap: 0 !important; }
+    .login-intro { padding: 12px 4px 34px; }
+    .login-eyebrow { margin-top: 44px; }
+    .login-intro h1 { font-size: 32px; }
+    .login-proof-grid { margin-top: 30px; }
+    body:has(.login-shell-anchor) [data-testid="stVerticalBlockBorderWrapper"]:has(.login-panel-anchor) { margin: 0; max-width: none; }
+    body:has(.login-shell-anchor) [data-testid="stVerticalBlockBorderWrapper"]:has(.login-panel-anchor) > div { padding: 26px !important; }
+}
+
+
+/* --- GLOBAL PADDING & HEADER REDUCTION --- */
+
+/* Main content block ki top padding kam karne ke liye */
+div[data-testid="stMainBlockContainer"] {
+    padding-top: 1.5rem !important;
+    padding-bottom: 1rem !important;
+}
+
+/* Global header element ka blank space remove karne ke liye */
+div[data-testid="stHeader"] {
+    height: 3rem !important;
+    background: transparent !important;
+}
+
+/* --- SIDEBAR TOP PADDING FIX --- */
+
+/* Sidebar ke andar ki top padding ko ekdum sahi aur crisp karne ke liye */
+div[data-testid="stSidebarUserContent"] {
+    padding-top: 1.5rem !important;
+}

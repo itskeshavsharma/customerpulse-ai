@@ -1,0 +1,337 @@
+import streamlit as st
+from utils.navigation import render_header
+from utils.state import get_session_state
+from database.connection import SessionLocal
+from models.user import User
+from services.vendor_service import get_vendor_by_user_id
+from services.product_service import get_products_by_vendor, add_product, update_product, delete_product
+
+
+@st.dialog("Add New Product", width="large")
+def add_product_modal(vendor_id):
+    st.markdown("<p style='color:#6B7280; font-size:14px; margin-top:-10px; margin-bottom:20px;'>Fill in the details to add a new product to your catalog.</p>", unsafe_allow_html=True)
+    with st.form("add_product_form", clear_on_submit=True, border=False):
+        c1, c2 = st.columns(2)
+        with c1:
+            p_name = st.text_input("Product Name *", placeholder="E.g. Wireless Earbuds")
+            p_cat = st.selectbox("Category *", ["Electronics", "Fashion", "Home", "Books", "Sports", "Others"])
+            p_brand = st.text_input("Brand", placeholder="E.g. Sony")
+            p_sku = st.text_input("SKU *", placeholder="Unique identifier")
+            p_status = st.selectbox("Status *", ["Active", "Inactive"])
+        with c2:
+            p_sell = st.number_input("Selling Price ($) *", min_value=0.0, format="%.2f", step=1.0)
+            p_cost = st.number_input("Cost Price ($) *", min_value=0.0, format="%.2f", step=1.0)
+            p_stock = st.number_input("Stock Quantity *", min_value=0, step=1)
+            p_warehouse = st.text_input("Warehouse", placeholder="E.g. WH-East")
+        
+        p_desc = st.text_area("Description", placeholder="Detailed product description...")
+        
+        st.markdown("<br>", unsafe_allow_html=True)
+        sub_col1, sub_col2, sub_col3 = st.columns([1, 1, 1])
+        with sub_col2:
+            if st.form_submit_button("Save Product", type="primary", use_container_width=True):
+                if not p_name or not p_sku:
+                    st.error("Product Name and SKU are required.")
+                else:
+                    new_p = add_product(
+                        vendor_id=vendor_id, name=p_name, category=p_cat, description=p_desc,
+                        brand=p_brand, sku=p_sku, selling_price=p_sell, cost_price=p_cost,
+                        stock_quantity=p_stock, warehouse=p_warehouse, status=p_status
+                    )
+                    if new_p:
+                        st.success("Product added successfully!")
+                        st.rerun()
+                    else:
+                        st.error("Failed to add product. SKU might already exist.")
+
+
+@st.dialog("Edit Product", width="large")
+def edit_product_modal(vendor_id, product):
+    st.markdown(f"<p style='color:#6B7280; font-size:14px; margin-top:-10px; margin-bottom:20px;'>Updating details for <strong>{product.name}</strong></p>", unsafe_allow_html=True)
+    with st.form(f"edit_form_{product.id}", border=False):
+        c1, c2 = st.columns(2)
+        with c1:
+            e_name = st.text_input("Product Name *", value=product.name)
+            cats = ["Electronics", "Fashion", "Home", "Books", "Sports", "Others"]
+            e_cat = st.selectbox("Category *", cats, index=cats.index(product.category) if product.category in cats else 0)
+            e_brand = st.text_input("Brand", value=product.brand or "")
+            e_sku = st.text_input("SKU *", value=product.sku)
+            e_status = st.selectbox("Status *", ["Active", "Inactive"], index=0 if product.status == "Active" else 1)
+        with c2:
+            e_sell = st.number_input("Selling Price ($) *", min_value=0.0, format="%.2f", value=float(product.selling_price), step=1.0)
+            e_cost = st.number_input("Cost Price ($) *", min_value=0.0, format="%.2f", value=float(product.cost_price), step=1.0)
+            e_stock = st.number_input("Stock Quantity *", min_value=0, step=1, value=int(product.stock_quantity))
+            e_warehouse = st.text_input("Warehouse", value=product.warehouse or "")
+            
+        e_desc = st.text_area("Description", value=product.description or "")
+        
+        st.markdown("<br>", unsafe_allow_html=True)
+        sub_col1, sub_col2, sub_col3 = st.columns([1, 1, 1])
+        with sub_col2:
+            if st.form_submit_button("Update Product", type="primary", use_container_width=True):
+                if not e_name or not e_sku:
+                    st.error("Product Name and SKU are required.")
+                else:
+                    if update_product(
+                        product_id=product.id, vendor_id=vendor_id, name=e_name, category=e_cat,
+                        description=e_desc, brand=e_brand, sku=e_sku, selling_price=e_sell,
+                        cost_price=e_cost, stock_quantity=e_stock, warehouse=e_warehouse, status=e_status
+                    ):
+                        st.success("Updated successfully!")
+                        st.rerun()
+                    else:
+                        st.error("Failed to update.")
+
+@st.dialog("Delete Product")
+def delete_product_modal(vendor_id, product):
+    st.markdown(f"Are you sure you want to permanently delete **{product.name}**? This action cannot be undone.")
+    c1, c2 = st.columns(2)
+    with c1:
+        if st.button("Cancel", use_container_width=True):
+            st.rerun()
+    with c2:
+        if st.button("Delete Product", type="primary", use_container_width=True):
+            if delete_product(product.id, vendor_id):
+                st.success("Product deleted!")
+                st.rerun()
+
+
+def render():
+    state = get_session_state()
+    if state.get("role") != "Vendor":
+        st.error("Access Denied: Vendors only.")
+        return
+
+    # Fetch vendor info
+    db = SessionLocal()
+    user = db.query(User).filter(User.email == state.get("email")).first()
+    vendor = None
+    if user:
+        vendor = get_vendor_by_user_id(user.id)
+    db.close()
+
+    if not vendor:
+        st.error("Vendor profile not found.")
+        return
+
+    render_header("Products")
+
+    st.markdown(
+        """
+        <style>
+        /* Modern SaaS Typography & Variables */
+        :root {
+            --surface-bg: #FFFFFF;
+            --border-light: #E5E7EB;
+            --text-primary: #111827;
+            --text-secondary: #6B7280;
+            --accent-black: #000000;
+        }
+
+        /* Smooth Fade In */
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+        .animate-fade { animation: fadeIn 0.4s ease-out forwards; }
+
+        /* KPI Cards */
+        .kpi-container { display: flex; gap: 16px; margin-bottom: 24px; }
+        .kpi-card {
+            flex: 1;
+            background: var(--surface-bg);
+            border: 1px solid var(--border-light);
+            border-radius: 16px;
+            padding: 20px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.03);
+            transition: all 0.2s ease;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+        }
+        .kpi-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 16px rgba(0,0,0,0.06);
+            border-color: #D1D5DB;
+        }
+        .kpi-label { font-size: 13px; font-weight: 600; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 8px; }
+        .kpi-value { font-size: 28px; font-weight: 700; color: var(--text-primary); line-height: 1.1; }
+
+        /* Floating Header/Filters */
+        .filter-bar {
+            background: var(--surface-bg);
+            border: 1px solid var(--border-light);
+            border-radius: 12px;
+            padding: 16px;
+            margin-bottom: 24px;
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.02);
+        }
+
+        /* Modern Table Setup */
+        .table-header {
+            background-color: #F9FAFB;
+            border-bottom: 1px solid var(--border-light);
+            border-top: 1px solid var(--border-light);
+            padding: 12px 16px;
+            font-size: 12px;
+            font-weight: 600;
+            color: var(--text-secondary);
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            position: sticky;
+            top: 0;
+            z-index: 10;
+        }
+        .table-row {
+            padding: 16px;
+            border-bottom: 1px solid #F3F4F6;
+            transition: background-color 0.15s ease;
+            align-items: center;
+        }
+        .table-row:hover { background-color: #F9FAFB; }
+        .table-row:nth-child(even) { background-color: #FAFAFA; }
+
+        /* Badges */
+        .badge { padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; display: inline-block; }
+        .badge-active { background: #ECFDF5; color: #059669; border: 1px solid #A7F3D0; }
+        .badge-inactive { background: #F3F4F6; color: #4B5563; border: 1px solid #E5E7EB; }
+        .badge-danger { background: #FEF2F2; color: #DC2626; border: 1px solid #FECACA; }
+
+        /* Empty State */
+        .empty-state {
+            text-align: center;
+            padding: 60px 20px;
+            background: var(--surface-bg);
+            border: 1px dashed #D1D5DB;
+            border-radius: 16px;
+            margin-top: 24px;
+        }
+        .empty-icon { font-size: 48px; margin-bottom: 16px; }
+        .empty-title { font-size: 18px; font-weight: 600; color: var(--text-primary); margin-bottom: 8px; }
+        .empty-desc { font-size: 14px; color: var(--text-secondary); margin-bottom: 24px; }
+        
+        .img-thumb { width: 40px; height: 40px; background: #F3F4F6; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 10px; color: #9CA3AF; border: 1px solid #E5E7EB; }
+        
+        /* Floating Button Wrapper for aesthetic */
+        .floating-action { text-align: right; margin-bottom: 16px; }
+        </style>
+        """,
+        unsafe_allow_html=True
+    )
+
+    products = get_products_by_vendor(vendor.id)
+
+    # --- KPI Cards ---
+    total_products = len(products)
+    active_products = sum(1 for p in products if p.status == "Active")
+    out_of_stock = sum(1 for p in products if p.stock_quantity == 0)
+    low_stock = sum(1 for p in products if 0 < p.stock_quantity < 10)
+    avg_price = sum(p.selling_price for p in products) / total_products if total_products > 0 else 0.0
+
+    st.markdown(
+        f"""
+        <div class="kpi-container animate-fade">
+            <div class="kpi-card">
+                <div class="kpi-label">Total Products</div>
+                <div class="kpi-value">{total_products}</div>
+            </div>
+            <div class="kpi-card">
+                <div class="kpi-label">Active</div>
+                <div class="kpi-value">{active_products}</div>
+            </div>
+            <div class="kpi-card">
+                <div class="kpi-label">Out of Stock</div>
+                <div class="kpi-value">{out_of_stock}</div>
+            </div>
+            <div class="kpi-card" style="{'border-color: #FECACA; background-color: #FEF2F2;' if low_stock > 0 else ''}">
+                <div class="kpi-label" style="{'color: #DC2626;' if low_stock > 0 else ''}">Low Stock</div>
+                <div class="kpi-value" style="{'color: #DC2626;' if low_stock > 0 else ''}">{low_stock}</div>
+            </div>
+            <div class="kpi-card">
+                <div class="kpi-label">Avg Price</div>
+                <div class="kpi-value">${avg_price:.2f}</div>
+            </div>
+        </div>
+        """,
+        unsafe_allow_html=True
+    )
+
+    # --- Floating Add Button & Filters ---
+    action_col, filter_c1, filter_c2, filter_c3 = st.columns([1.5, 2, 1.2, 1.2], vertical_alignment="bottom")
+    with action_col:
+        if st.button("➕ Add Product", type="primary", use_container_width=True):
+            add_product_modal(vendor.id)
+    with filter_c1:
+        search_query = st.text_input("Search", placeholder="Search by name, SKU, brand...", label_visibility="collapsed")
+    with filter_c2:
+        cat_filter = st.selectbox("Category", ["All", "Electronics", "Fashion", "Home", "Books", "Sports", "Others"], label_visibility="collapsed")
+    with filter_c3:
+        status_filter = st.selectbox("Status", ["All", "Active", "Inactive"], label_visibility="collapsed")
+
+    # --- Apply Filters ---
+    filtered_products = products
+    if search_query:
+        sq = search_query.lower()
+        filtered_products = [p for p in filtered_products if sq in p.name.lower() or sq in (p.sku or "").lower() or sq in (p.brand or "").lower()]
+    if cat_filter != "All":
+        filtered_products = [p for p in filtered_products if p.category == cat_filter]
+    if status_filter != "All":
+        filtered_products = [p for p in filtered_products if p.status == status_filter]
+
+    # --- Empty State ---
+    if not products:
+        st.markdown(
+            """
+            <div class="empty-state animate-fade">
+                <div class="empty-icon">📦</div>
+                <div class="empty-title">No Products Yet</div>
+                <div class="empty-desc">Get started by adding your first product to your catalog.</div>
+            </div>
+            """,
+            unsafe_allow_html=True
+        )
+        return
+    elif not filtered_products:
+        st.info("No products match the selected filters.")
+        return
+
+    # --- Modern Data Table ---
+    st.markdown('<div class="table-header animate-fade">', unsafe_allow_html=True)
+    h1, h2, h3, h4, h5, h6, h7 = st.columns([0.5, 3, 1.5, 1, 1, 1, 1])
+    with h1: st.markdown("Img")
+    with h2: st.markdown("Product Details")
+    with h3: st.markdown("Category")
+    with h4: st.markdown("Price")
+    with h5: st.markdown("Stock")
+    with h6: st.markdown("Status")
+    with h7: st.markdown("Actions")
+    st.markdown('</div>', unsafe_allow_html=True)
+
+    for p in filtered_products:
+        st.markdown('<div class="table-row animate-fade">', unsafe_allow_html=True)
+        c1, c2, c3, c4, c5, c6, c7 = st.columns([0.5, 3, 1.5, 1, 1, 1, 1], vertical_alignment="center")
+        with c1:
+            st.markdown('<div class="img-thumb">IMG</div>', unsafe_allow_html=True)
+        with c2:
+            st.markdown(f"<div style='font-weight:600; color:#111827; font-size:14px; margin-bottom:2px;'>{p.name}</div><div style='font-size:12px; color:#6B7280; font-family:monospace;'>{p.sku} • {p.brand or 'No Brand'}</div>", unsafe_allow_html=True)
+        with c3:
+            st.markdown(f"<div style='font-size:14px; color:#374151;'>{p.category}</div>", unsafe_allow_html=True)
+        with c4:
+            st.markdown(f"<div style='font-weight:500; font-size:14px; color:#111827;'>${p.selling_price:.2f}</div>", unsafe_allow_html=True)
+        with c5:
+            if p.stock_quantity < 10:
+                st.markdown(f"<div style='font-weight:600; color:#DC2626; font-size:14px;'>{p.stock_quantity} <span style='font-size:10px; margin-left:4px; border:1px solid #FECACA; padding:2px 6px; border-radius:4px; background:#FEF2F2;'>LOW</span></div>", unsafe_allow_html=True)
+            else:
+                st.markdown(f"<div style='font-size:14px; color:#374151;'>{p.stock_quantity}</div>", unsafe_allow_html=True)
+        with c6:
+            badge_class = "badge-active" if p.status == "Active" else "badge-inactive"
+            st.markdown(f"<div class='badge {badge_class}'>{p.status}</div>", unsafe_allow_html=True)
+        with c7:
+            ac1, ac2 = st.columns(2)
+            with ac1:
+                if st.button("✎", key=f"edit_{p.id}", help="Edit Product"):
+                    edit_product_modal(vendor.id, p)
+            with ac2:
+                if st.button("🗑️", key=f"del_{p.id}", help="Delete Product"):
+                    delete_product_modal(vendor.id, p)
+        st.markdown('</div>', unsafe_allow_html=True)
