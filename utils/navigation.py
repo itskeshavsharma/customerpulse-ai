@@ -30,12 +30,12 @@ def render_sidebar():
     current_page = st.session_state.get("current_page", "dashboard")
 
     with st.sidebar:
-        # Product Branding Header
+        # Product Branding Header Scaled (~75%)
         st.markdown(
-            '<div style="display: flex; align-items: center; gap: 8px; margin-bottom: 24px;">'
-            '<div style="width: 28px; height: 28px; border-radius: 50%; background-color: #111111; display: flex; align-items: center; justify-content: center; font-size: 14px; color: #FFFFFF; font-weight: 800;">C</div>'
-            '<div style="font-size: 16px; font-weight: 800; color: #111111; line-height: 1;">CustomerPulse</div>'
-            '<span style="background-color: #111111; color: #FFFFFF; font-size: 9px; font-weight: 700; padding: 2px 5px; border-radius: 4px; text-transform: uppercase;">AI</span>'
+            '<div style="display: flex; align-items: center; gap: 6px; margin-bottom: 14px;">'
+            '<div style="width: 22px; height: 22px; border-radius: 50%; background-color: #111111; display: flex; align-items: center; justify-content: center; font-size: 11px; color: #FFFFFF; font-weight: 800;">C</div>'
+            '<div style="font-size: 13px; font-weight: 800; color: #111111; line-height: 1;">CustomerPulse</div>'
+            '<span style="background-color: #111111; color: #FFFFFF; font-size: 8px; font-weight: 700; padding: 1px 4px; border-radius: 3px; text-transform: uppercase;">AI</span>'
             '</div>',
             unsafe_allow_html=True
         )
@@ -50,7 +50,7 @@ def render_sidebar():
             f'<div class="user-role">{role}</div>'
             f'</div>'
             f'</div>'
-            f'<span style="color:#6B7280; font-size: 10px;">▼</span>'
+            f'<span style="color:#6B7280; font-size: 9px;">▼</span>'
             f'</div>',
             unsafe_allow_html=True
         )

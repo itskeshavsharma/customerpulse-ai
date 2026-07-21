@@ -1,11 +1,161 @@
 import streamlit as st
 import pandas as pd
+from datetime import date, timedelta, datetime as dt
 from utils.navigation import render_header
 from utils.state import get_session_state
 from database.connection import SessionLocal
 from models.user import User
+from models.order import Order
+from models.vendor import Vendor
+from sqlalchemy import func
+import uuid
 from services.vendor_service import get_vendor_by_user_id
-from services.order_service import get_orders, update_order_status, update_payment_status
+from services.order_service import update_order_status, update_payment_status
+from models.product import Product
+from models.stock_movement import StockMovement
+
+
+@st.dialog("Create New Order", width="large")
+def create_order_modal(role, current_vendor_id):
+    state = get_session_state()
+    user_email = state.get("email")
+    db = SessionLocal()
+    try:
+        # Load products dynamically (filtered by vendor if Vendor role)
+        p_query = db.query(Product).filter(Product.status == "Active")
+        if role == "Vendor" and current_vendor_id is not None:
+            p_query = p_query.filter(Product.vendor_id == current_vendor_id)
+        products_list = p_query.all()
+    finally:
+        db.close()
+
+    if not products_list:
+        st.warning("No active products available to order.")
+        return
+
+    # Create mapping for selectbox
+    product_options = {p.id: f"{p.name} (SKU: {p.sku})" for p in products_list}
+    product_details = {p.id: p for p in products_list}
+
+    # Form Fields
+    customer_name = st.text_input("Customer Name *")
+    customer_email = st.text_input("Customer Email")
+    shipping_address = st.text_area("Shipping Address *")
+
+    selected_product_id = st.selectbox("Product *", options=list(product_options.keys()), format_func=lambda x: product_options[x])
+    
+    # Display auto-loaded Product information
+    prod = product_details[selected_product_id]
+    
+    c1, c2, c3 = st.columns(3)
+    with c1:
+        st.metric("SKU", prod.sku)
+    with c2:
+        st.metric("Available Stock", prod.stock_quantity)
+    with c3:
+        st.metric("Unit Price", f"${prod.selling_price:,.2f}")
+
+    quantity = st.number_input("Quantity *", min_value=1, value=1, step=1)
+    
+    col_pm, col_ps = st.columns(2)
+    with col_pm:
+        payment_method = st.selectbox("Payment Method", ["Cash", "UPI", "Card", "Net Banking"])
+    with col_ps:
+        payment_status = st.selectbox("Payment Status", ["Paid", "Pending", "Failed"])
+
+    st.markdown("<br>", unsafe_allow_html=True)
+    
+    if st.button("Save Order", type="primary", use_container_width=True):
+        if not customer_name.strip():
+            st.error("Customer name is required.")
+            return
+        if not shipping_address.strip():
+            st.error("Shipping Address is required.")
+            return
+        if quantity <= 0:
+            st.error("Quantity must be greater than zero.")
+            return
+        if quantity > prod.stock_quantity:
+            st.error(f"Insufficient stock available. Maximum available: {prod.stock_quantity}.")
+            return
+
+        # Save order and update inventory into SQLite database atomically
+        db_write = SessionLocal()
+        try:
+            # Lock the product row for update during the transaction to prevent race conditions
+            p_record = db_write.query(Product).filter(Product.id == selected_product_id).with_for_update().first()
+            if not p_record:
+                st.error("Selected product not found.")
+                return
+
+            if quantity <= 0:
+                st.error("Quantity must be greater than zero.")
+                return
+
+            # Re-validate stock inside transaction
+            if quantity > p_record.stock_quantity:
+                st.error(f"Insufficient stock available. Maximum available: {p_record.stock_quantity}.")
+                return
+
+            previous_stock = p_record.stock_quantity
+            new_stock = previous_stock - quantity
+
+            # 1. Update Product stock
+            p_record.stock_quantity = new_stock
+            p_record.updated_at = dt.utcnow()
+
+            new_order_id = f"ORD-{uuid.uuid4().hex[:8].upper()}"
+
+            # 2. Log StockMovement
+            movement_reason = (
+                f"Order ID: {new_order_id} | "
+                f"Product Name: {p_record.name} | "
+                f"Vendor ID: {p_record.vendor_id} | "
+                f"Movement Type: OUT | "
+                f"Quantity Changed: -{quantity}"
+            )
+            
+            movement = StockMovement(
+                product_id=p_record.id,
+                action="Reduce",  # Represents "OUT" stock reduction
+                previous_stock=previous_stock,
+                new_stock=new_stock,
+                reason=movement_reason,
+                updated_by=user_email if user_email else "System",
+                created_at=dt.utcnow()
+            )
+            db_write.add(movement)
+
+            # 3. Create Order
+            new_order = Order(
+                order_id=new_order_id,
+                vendor_id=p_record.vendor_id,
+                product_id=p_record.id,
+                customer_name=customer_name.strip(),
+                customer_email=customer_email.strip(),
+                shipping_address=shipping_address.strip(),
+                sku=p_record.sku,
+                product_name=p_record.name,
+                quantity=quantity,
+                unit_price=p_record.selling_price,
+                total_amount=p_record.selling_price * quantity,
+                payment_method=payment_method,
+                payment_status=payment_status,
+                order_status="Pending",  # Default order status
+                created_at=dt.utcnow(),
+                updated_at=dt.utcnow()
+            )
+            db_write.add(new_order)
+            
+            # Commit atomically
+            db_write.commit()
+            st.success(f"Order {new_order_id} created and inventory updated successfully!")
+            st.rerun()
+        except Exception as e:
+            db_write.rollback()
+            st.error(f"Failed to create order: {e}")
+        finally:
+            db_write.close()
 
 
 @st.dialog("Order Details & Actions", width="large")
@@ -26,7 +176,7 @@ def order_details_modal(order_data, role):
         st.markdown("**Payment Summary**")
         st.markdown(f"<div style='font-size:14px;'>Method: {order.payment_method}<br>Status: {order.payment_status}</div>", unsafe_allow_html=True)
         st.markdown("<br>**Order Summary**", unsafe_allow_html=True)
-        st.markdown(f"<div style='font-size:14px;'>1x {order.product_name} ({order.sku})<br>Total: <strong>${order.total_amount:,.2f}</strong></div>", unsafe_allow_html=True)
+        st.markdown(f"<div style='font-size:14px;'>{order.quantity}x {order.product_name} ({order.sku})<br>Unit Price: ${order.unit_price:,.2f}<br>Total: <strong>${order.total_amount:,.2f}</strong></div>", unsafe_allow_html=True)
 
     st.markdown("<br>#### Order Timeline", unsafe_allow_html=True)
     timeline_states = ["Pending", "Confirmed", "Processing", "Packed", "Shipped", "Out For Delivery", "Delivered"]
@@ -83,27 +233,44 @@ def order_details_modal(order_data, role):
                     update_payment_status(order.id, "Refunded")
                     st.rerun()
         with ac4:
-            st.download_button("Download Invoice", data=f"INVOICE\n\nOrder: {order.order_id}\nTotal: ${order.total_amount:,.2f}", file_name=f"invoice_{order.order_id}.txt", use_container_width=True)
+            st.download_button(
+                "Download Invoice",
+                data=(
+                    f"INVOICE\n\n"
+                    f"Order:    {order.order_id}\n"
+                    f"Customer: {order.customer_name}\n"
+                    f"Product:  {order.quantity}x {order.product_name} ({order.sku})\n"
+                    f"Unit Price: ${order.unit_price:,.2f}\n"
+                    f"Total:    ${order.total_amount:,.2f}\n"
+                    f"Payment:  {order.payment_method} — {order.payment_status}\n"
+                    f"Status:   {order.order_status}\n"
+                ),
+                file_name=f"invoice_{order.order_id}.txt",
+                use_container_width=True,
+            )
 
 
 def get_status_badge(status):
     color_map = {
-        "Pending": ("#FEF3C7", "#D97706", "#FDE68A"),
-        "Confirmed": ("#DBEAFE", "#2563EB", "#BFDBFE"),
-        "Processing": ("#E0E7FF", "#4F46E5", "#C7D2FE"),
-        "Packed": ("#F3E8FF", "#9333EA", "#E9D5FF"),
-        "Shipped": ("#FAE8FF", "#C026D3", "#F5D0FE"),
+        "Pending":          ("#FEF3C7", "#D97706", "#FDE68A"),
+        "Confirmed":        ("#DBEAFE", "#2563EB", "#BFDBFE"),
+        "Processing":       ("#E0E7FF", "#4F46E5", "#C7D2FE"),
+        "Packed":           ("#F3E8FF", "#9333EA", "#E9D5FF"),
+        "Shipped":          ("#FAE8FF", "#C026D3", "#F5D0FE"),
         "Out For Delivery": ("#FFE4E6", "#E11D48", "#FECDD3"),
-        "Delivered": ("#ECFDF5", "#059669", "#A7F3D0"),
-        "Cancelled": ("#F3F4F6", "#4B5563", "#E5E7EB"),
-        "Returned": ("#FEF2F2", "#DC2626", "#FECACA"),
-        
-        "Paid": ("#ECFDF5", "#059669", "#A7F3D0"),
-        "Failed": ("#FEF2F2", "#DC2626", "#FECACA"),
-        "Refunded": ("#F3F4F6", "#4B5563", "#E5E7EB")
+        "Delivered":        ("#ECFDF5", "#059669", "#A7F3D0"),
+        "Cancelled":        ("#F3F4F6", "#4B5563", "#E5E7EB"),
+        "Returned":         ("#FEF2F2", "#DC2626", "#FECACA"),
+        "Paid":             ("#ECFDF5", "#059669", "#A7F3D0"),
+        "Failed":           ("#FEF2F2", "#DC2626", "#FECACA"),
+        "Refunded":         ("#F3F4F6", "#4B5563", "#E5E7EB"),
     }
     bg, fg, border = color_map.get(status, ("#F3F4F6", "#4B5563", "#E5E7EB"))
-    return f"<div style='background:{bg}; color:{fg}; border:1px solid {border}; padding:4px 10px; border-radius:999px; font-size:11px; font-weight:600; display:inline-block; text-align:center;'>{status}</div>"
+    return (
+        f"<div style='background:{bg}; color:{fg}; border:1px solid {border}; "
+        f"padding:4px 10px; border-radius:999px; font-size:11px; font-weight:600; "
+        f"display:inline-block; text-align:center;'>{status}</div>"
+    )
 
 
 def render():
@@ -115,6 +282,7 @@ def render():
         st.error("Access Denied.")
         return
 
+    # ── Resolve vendor_id (role-based access) ─────────────────────────────────
     db = SessionLocal()
     vendor_id = None
     if role == "Vendor":
@@ -127,6 +295,13 @@ def render():
 
     render_header("Orders Management")
 
+    col_title, col_action = st.columns([4, 1])
+    with col_title:
+        st.write("")  # space filler
+    with col_action:
+        if st.button("➕ New Order", type="primary", use_container_width=True):
+            create_order_modal(role, vendor_id)
+
     st.markdown(
         """
         <style>
@@ -136,25 +311,113 @@ def render():
         .kpi-card:hover { transform: translateY(-2px); box-shadow: 0 4px 12px rgba(0,0,0,0.05); }
         .kpi-label { font-size: 12px; font-weight: 600; color: var(--text-secondary); text-transform: uppercase; margin-bottom: 8px; }
         .kpi-value { font-size: 24px; font-weight: 700; color: var(--text-primary); }
-        
         .table-header { background: #F9FAFB; border-top: 1px solid var(--border-light); border-bottom: 1px solid var(--border-light); padding: 12px 16px; font-size: 11px; font-weight: 600; color: var(--text-secondary); text-transform: uppercase; position: sticky; top: 0; z-index: 10; }
         .table-row { padding: 12px 16px; border-bottom: 1px solid #F3F4F6; align-items: center; transition: background-color 0.15s ease; }
         .table-row:hover { background-color: #F9FAFB; }
         </style>
         """,
-        unsafe_allow_html=True
+        unsafe_allow_html=True,
     )
 
-    orders_data = get_orders(vendor_id)
+    # ── Search & Filters (rendered first so widgets exist before queries) ──────
+    c1, c2, c3 = st.columns([2, 1, 1])
+    with c1:
+        search_q = st.text_input("Search", placeholder="Order ID, Customer, Product...", label_visibility="collapsed")
+    with c2:
+        filter_status = st.selectbox(
+            "Order Status",
+            ["All", "Pending", "Confirmed", "Processing", "Packed",
+             "Shipped", "Out For Delivery", "Delivered", "Cancelled", "Returned"],
+            label_visibility="collapsed",
+        )
+    with c3:
+        filter_payment = st.selectbox(
+            "Payment",
+            ["All", "Paid", "Pending", "Failed", "Refunded"],
+            label_visibility="collapsed",
+        )
 
-    # --- KPIs ---
-    total_orders = len(orders_data)
-    pending_orders = sum(1 for o, _ in orders_data if o.order_status == "Pending")
-    processing_orders = sum(1 for o, _ in orders_data if o.order_status in ["Confirmed", "Processing", "Packed", "Shipped", "Out For Delivery"])
-    delivered_orders = sum(1 for o, _ in orders_data if o.order_status == "Delivered")
-    cancelled_orders = sum(1 for o, _ in orders_data if o.order_status == "Cancelled")
-    revenue = sum(o.total_amount for o, _ in orders_data if o.order_status not in ["Cancelled", "Returned"])
+    date_col1, date_col2 = st.columns(2)
+    with date_col1:
+        date_from = st.date_input("From Date", value=date.today() - timedelta(days=90))
+    with date_col2:
+        date_to = st.date_input("To Date", value=date.today())
 
+    # ── All database work in a single session ─────────────────────────────────
+    db = SessionLocal()
+    try:
+        # ---------- KPI aggregates (headline numbers, no search/date filter) --
+        kpi_base = db.query(Order)
+        if vendor_id is not None:
+            kpi_base = kpi_base.filter(Order.vendor_id == vendor_id)
+
+        total_orders      = kpi_base.count()
+        pending_orders    = kpi_base.filter(Order.order_status == "Pending").count()
+        processing_orders = kpi_base.filter(
+            Order.order_status.in_(["Confirmed", "Processing", "Packed", "Shipped", "Out For Delivery"])
+        ).count()
+        delivered_orders  = kpi_base.filter(Order.order_status == "Delivered").count()
+        cancelled_orders  = kpi_base.filter(Order.order_status == "Cancelled").count()
+
+        rev_q = db.query(func.sum(Order.total_amount))
+        if vendor_id is not None:
+            rev_q = rev_q.filter(Order.vendor_id == vendor_id)
+        revenue = float(rev_q.filter(Order.order_status.notin_(["Cancelled", "Returned"])).scalar() or 0.0)
+
+        # ---------- Filtered table query (search + filters applied in SQL) ----
+        q = db.query(Order, Vendor.business_name).join(Vendor, Order.vendor_id == Vendor.id)
+        if vendor_id is not None:
+            q = q.filter(Order.vendor_id == vendor_id)
+
+        # Search — Order ID, Customer Name, Product Name
+        if search_q and search_q.strip():
+            p = f"%{search_q.strip()}%"
+            q = q.filter(
+                (Order.order_id.like(p)) |
+                (Order.customer_name.like(p)) |
+                (Order.product_name.like(p))
+            )
+
+        # Order status filter
+        if filter_status != "All":
+            q = q.filter(Order.order_status == filter_status)
+
+        # Payment status filter
+        if filter_payment != "All":
+            q = q.filter(Order.payment_status == filter_payment)
+
+        # Date range filter
+        if date_from:
+            q = q.filter(Order.created_at >= dt.combine(date_from, dt.min.time()))
+        if date_to:
+            q = q.filter(Order.created_at <= dt.combine(date_to, dt.max.time()))
+
+        filtered = q.order_by(Order.created_at.desc()).all()
+
+        # Build CSV export data while the session is still open
+        export_rows = [
+            {
+                "Order ID":       o.order_id,
+                "Customer":       o.customer_name,
+                "Email":          o.customer_email,
+                "Product":        o.product_name,
+                "SKU":            o.sku,
+                "Quantity":       o.quantity,
+                "Unit Price":     o.unit_price,
+                "Total Amount":   o.total_amount,
+                "Payment Method": o.payment_method,
+                "Order Status":   o.order_status,
+                "Payment Status": o.payment_status,
+                "Date":           o.created_at.strftime("%Y-%m-%d %H:%M"),
+                "Vendor":         vname if role == "Admin" else "",
+            }
+            for o, vname in filtered
+        ]
+
+    finally:
+        db.close()
+
+    # ── KPI Cards ──────────────────────────────────────────────────────────────
     st.markdown(
         f"""
         <div class="kpi-container">
@@ -165,40 +428,19 @@ def render():
             <div class="kpi-card"><div class="kpi-label">Cancelled</div><div class="kpi-value" style="color:#4B5563;">{cancelled_orders}</div></div>
             <div class="kpi-card"><div class="kpi-label">Total Revenue</div><div class="kpi-value">${revenue:,.2f}</div></div>
         </div>
-        """, unsafe_allow_html=True
+        """,
+        unsafe_allow_html=True,
     )
 
-    # --- Filters ---
-    c1, c2, c3, c4 = st.columns([2, 1, 1, 1])
-    with c1: search_q = st.text_input("Search", placeholder="Order ID, Customer, Product...", label_visibility="collapsed")
-    with c2: filter_status = st.selectbox("Order Status", ["All", "Pending", "Processing", "Shipped", "Delivered", "Cancelled"], label_visibility="collapsed")
-    with c3: filter_payment = st.selectbox("Payment", ["All", "Paid", "Pending", "Failed", "Refunded"], label_visibility="collapsed")
-    
-    with c4:
-        export_data = []
-        for o, vname in orders_data:
-            export_data.append({
-                "OrderID": o.order_id, "Customer": o.customer_name, "Product": o.product_name,
-                "Amount": o.total_amount, "OrderStatus": o.order_status, "PaymentStatus": o.payment_status,
-                "Vendor": vname if role == "Admin" else ""
-            })
-        df_export = pd.DataFrame(export_data)
-        st.download_button("📥 Export Orders", data=df_export.to_csv(index=False), file_name="orders.csv", mime="text/csv", use_container_width=True)
+    # ── Export ─────────────────────────────────────────────────────────────────
+    st.download_button(
+        "📥 Export Orders",
+        data=pd.DataFrame(export_rows).to_csv(index=False),
+        file_name="orders.csv",
+        mime="text/csv",
+    )
 
-    # Apply Filters
-    filtered = orders_data
-    if search_q:
-        sq = search_q.lower()
-        filtered = [(o, v) for o, v in filtered if sq in o.order_id.lower() or sq in o.customer_name.lower() or sq in o.product_name.lower()]
-    if filter_status != "All":
-        if filter_status == "Processing":
-            filtered = [(o, v) for o, v in filtered if o.order_status in ["Confirmed", "Processing", "Packed", "Out For Delivery"]]
-        else:
-            filtered = [(o, v) for o, v in filtered if o.order_status == filter_status]
-    if filter_payment != "All":
-        filtered = [(o, v) for o, v in filtered if o.payment_status == filter_payment]
-
-    # --- Table ---
+    # ── Table ─────────────────────────────────────────────────────────────────
     st.markdown('<div class="table-header">', unsafe_allow_html=True)
     if role == "Admin":
         h1, h2, h3, h4, h5, h6 = st.columns([1, 1.5, 2, 1, 1, 1])
@@ -223,25 +465,28 @@ def render():
     for item in filtered:
         o, vname = item
         st.markdown('<div class="table-row">', unsafe_allow_html=True)
-        
-        status_html = get_status_badge(o.order_status) + "<div style='height:4px;'></div>" + get_status_badge(o.payment_status)
-
+        status_html = (
+            get_status_badge(o.order_status)
+            + "<div style='height:4px;'></div>"
+            + get_status_badge(o.payment_status)
+        )
         if role == "Admin":
             c1, c2, c3, c4, c5, c6 = st.columns([1, 1.5, 2, 1, 1, 1], vertical_alignment="center")
             with c1: st.markdown(f"<div style='font-size:13px; font-weight:600;'>{vname}</div>", unsafe_allow_html=True)
             with c2: st.markdown(f"<div style='font-weight:600; font-size:13px;'>{o.order_id}</div><div style='font-size:11px; color:#6B7280;'>{o.created_at.strftime('%Y-%m-%d %H:%M')}</div>", unsafe_allow_html=True)
-            with c3: st.markdown(f"<div style='font-size:13px; font-weight:500;'>{o.customer_name}</div><div style='font-size:12px; color:#6B7280;'>{o.quantity}x {o.product_name}</div>", unsafe_allow_html=True)
+            with c3: st.markdown(f"<div style='font-size:13px; font-weight:500;'>{o.customer_name}</div><div style='font-size:12px; color:#6B7280;'>{o.quantity}x {o.product_name} ({o.sku})</div>", unsafe_allow_html=True)
             with c4: st.markdown(f"<div style='font-weight:700;'>${o.total_amount:,.2f}</div>", unsafe_allow_html=True)
             with c5: st.markdown(status_html, unsafe_allow_html=True)
             with c6:
-                if st.button("View", key=f"view_{o.id}"): order_details_modal(item, role)
+                if st.button("View", key=f"view_{o.id}"):
+                    order_details_modal(item, role)
         else:
             c1, c2, c3, c4, c5 = st.columns([1.5, 2.5, 1, 1, 1], vertical_alignment="center")
             with c1: st.markdown(f"<div style='font-weight:600; font-size:13px;'>{o.order_id}</div><div style='font-size:11px; color:#6B7280;'>{o.created_at.strftime('%Y-%m-%d %H:%M')}</div>", unsafe_allow_html=True)
-            with c2: st.markdown(f"<div style='font-size:13px; font-weight:500;'>{o.customer_name}</div><div style='font-size:12px; color:#6B7280;'>{o.quantity}x {o.product_name}</div>", unsafe_allow_html=True)
+            with c2: st.markdown(f"<div style='font-size:13px; font-weight:500;'>{o.customer_name}</div><div style='font-size:12px; color:#6B7280;'>{o.quantity}x {o.product_name} ({o.sku})</div>", unsafe_allow_html=True)
             with c3: st.markdown(f"<div style='font-weight:700;'>${o.total_amount:,.2f}</div>", unsafe_allow_html=True)
             with c4: st.markdown(status_html, unsafe_allow_html=True)
             with c5:
-                if st.button("View", key=f"view_{o.id}"): order_details_modal(item, role)
-                
+                if st.button("View", key=f"view_{o.id}"):
+                    order_details_modal(item, role)
         st.markdown('</div>', unsafe_allow_html=True)

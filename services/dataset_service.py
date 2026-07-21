@@ -7,66 +7,68 @@ from models.dataset import Dataset
 from utils.logger import logger
 from config import UPLOAD_DIR, MAX_UPLOAD_SIZE_MB
 
-def validate_file_upload(file_name: str, file_size: int, db=None) -> str | None:
+def validate_file_upload(file_name: str, file_size: int) -> str | None:
     """
-    Validates the uploaded file.
-    Returns an error message string if invalid, or None if valid.
+    Validates file extension and size constraints.
+    Returns an error string if invalid, or None if valid.
     """
     # 1. Supported format check
     ext = os.path.splitext(file_name)[1].lower()
     if ext not in ['.csv', '.xlsx', '.xls']:
-        return "Unsupported file format. Only CSV, XLSX, and XLS are supported."
+        return "Unsupported file format. Only CSV, XLSX, and XLS files are supported."
 
     # 2. Maximum size check
     max_bytes = MAX_UPLOAD_SIZE_MB * 1024 * 1024
     if file_size > max_bytes:
-        return f"File size exceeds the limit of {MAX_UPLOAD_SIZE_MB}MB."
+        return f"File size ({file_size / (1024*1024):.1f}MB) exceeds the maximum allowed limit of {MAX_UPLOAD_SIZE_MB}MB."
 
     # 3. Empty file check
     if file_size == 0:
-        return "The uploaded file is empty."
+        return "The uploaded file is empty (0 bytes)."
 
-    # 4. Duplicate dataset check in catalog (check by name and size)
+    return None
+
+def check_duplicate_dataset(file_name: str, db=None) -> Dataset | None:
+    """
+    Checks if a dataset with the same original filename or dataset_name already exists in database.
+    """
     close_db = False
     if db is None:
         db = SessionLocal()
         close_db = True
     try:
+        base_name = os.path.splitext(file_name)[0]
         duplicate = db.query(Dataset).filter(
-            Dataset.original_filename == file_name,
-            Dataset.file_size == file_size
+            (Dataset.original_filename == file_name) | (Dataset.dataset_name == base_name)
         ).first()
-        if duplicate:
-            return f"Duplicate dataset. The file '{file_name}' with the same size has already been uploaded."
+        return duplicate
     finally:
         if close_db:
             db.close()
 
-    return None
-
 def detect_encoding_and_delimiter(file_path: str):
     """
-    Detects encoding and delimiter of a text file (CSV) and reads it.
-    For excel files, loads it directly.
+    Detects encoding and delimiter of CSV or reads Excel files.
+    Validates that data contains at least 1 row and 1 column.
     Returns (df, encoding, delimiter).
     """
     ext = os.path.splitext(file_path)[1].lower()
     if ext in ['.xlsx', '.xls']:
         try:
             df = pd.read_excel(file_path)
-            return df, "excel", None
+            if df is None or df.empty or len(df.columns) == 0:
+                raise ValueError("Excel file contains no rows or valid data columns.")
+            return df, "EXCEL", None
         except Exception as e:
             logger.error(f"Error reading Excel file: {str(e)}")
-            raise ValueError(f"Corrupted or invalid Excel file: {str(e)}")
+            raise ValueError(f"Corrupted or unreadable Excel file: {str(e)}")
 
     encodings = ['utf-8', 'latin1', 'cp1252', 'iso-8859-1']
     for enc in encodings:
         try:
-            # First, check delimiter by reading a sample
             with open(file_path, 'r', encoding=enc) as f:
                 sample = f.read(4096)
             
-            # Detect separator
             delimiter = ','
             for d in [',', ';', '\t']:
                 if d in sample:
@@ -74,76 +76,121 @@ def detect_encoding_and_delimiter(file_path: str):
                     break
             
             df = pd.read_csv(file_path, encoding=enc, sep=delimiter)
-            # Check if dataframe is parsed successfully and is not empty
-            if df.empty or len(df.columns) == 0:
+            if df is None:
                 continue
+            if len(df.columns) == 0:
+                raise ValueError("File contains no valid columns.")
+            if len(df) == 0:
+                raise ValueError("File contains no data rows.")
             
             logger.info(f"Successfully read CSV with encoding={enc}, delimiter='{delimiter}'")
-            return df, enc, delimiter
+            return df, enc.upper(), delimiter
+        except ValueError as ve:
+            raise ve
         except Exception as e:
             logger.debug(f"Failed decoding CSV with {enc}: {str(e)}")
             continue
 
-    raise ValueError("Corrupted file or unrecognized encoding. File could not be parsed.")
+    raise ValueError("Unrecognized encoding or corrupted CSV file. File could not be parsed.")
 
-def save_uploaded_file(uploaded_file, email: str = "system") -> dict:
+def save_uploaded_file(uploaded_file, mode: str = "new", replace_dataset_id: int | None = None, email: str = "system") -> dict:
     """
-    Saves the uploaded file to disk and registers it in the database.
-    Returns a dict with metadata and success/error status.
+    Saves uploaded file to disk and registers in database.
+    Modes:
+      - 'new': standard upload
+      - 'replace': replaces existing dataset record (replace_dataset_id)
+      - 'keep_both': appends timestamp suffix to dataset_name
     """
     if uploaded_file is None:
-        return {"success": False, "error": "No file uploaded"}
+        return {"success": False, "error": "No file uploaded."}
 
-    # Run validation
     file_bytes = uploaded_file.getvalue()
     file_size = len(file_bytes)
-    error_msg = validate_file_upload(uploaded_file.name, file_size)
-    if error_msg:
-        return {"success": False, "error": error_msg}
+    validation_err = validate_file_upload(uploaded_file.name, file_size)
+    if validation_err:
+        return {"success": False, "error": validation_err}
 
-    # Generate unique stored filename
-    # Structure: originalname_YYYYMMDD_HHMMSS_uuid.ext
-    base, ext = os.path.splitext(uploaded_file.name)
-    # Clean filename base of special characters
-    clean_base = "".join(c for c in base if c.isalnum() or c in ('_', '-'))
-    timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-    unique_id = uuid.uuid4().hex[:8]
-    stored_name = f"{clean_base}_{timestamp}_{unique_id}{ext}"
-    
-    os.makedirs(UPLOAD_DIR, exist_ok=True)
-    stored_path = os.path.join(UPLOAD_DIR, stored_name)
-
-    # Save to disk
-    try:
-        with open(stored_path, "wb") as f:
-            f.write(file_bytes)
-        logger.info(f"Saved file physically to {stored_path}")
-    except Exception as e:
-        logger.error(f"Failed to write file to disk: {str(e)}")
-        return {"success": False, "error": f"Disk write error: {str(e)}"}
-
-    # Attempt to read and profile
-    try:
-        df, encoding, delimiter = detect_encoding_and_delimiter(stored_path)
-    except Exception as e:
-        # Cleanup file if read fails
-        if os.path.exists(stored_path):
-            os.remove(stored_path)
-        return {"success": False, "error": str(e)}
-
-    rows = len(df)
-    cols = len(df.columns)
-
-    # Register in database
     db = SessionLocal()
     try:
+        base_name, ext = os.path.splitext(uploaded_file.name)
+        clean_base = "".join(c for c in base_name if c.isalnum() or c in ('_', '-'))
+        timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+        unique_id = uuid.uuid4().hex[:6]
+
+        if mode == "keep_both":
+            dataset_display_name = f"{base_name} ({timestamp[-6:]})"
+            stored_name = f"{clean_base}_copy_{timestamp}_{unique_id}{ext}"
+        else:
+            dataset_display_name = base_name
+            stored_name = f"{clean_base}_{timestamp}_{unique_id}{ext}"
+
+        os.makedirs(UPLOAD_DIR, exist_ok=True)
+        stored_path = os.path.join(UPLOAD_DIR, stored_name)
+
+        # Write file to disk
+        with open(stored_path, "wb") as f:
+            f.write(file_bytes)
+        logger.info(f"Saved physical file to {stored_path}")
+
+        # Parse & Profile Data
+        try:
+            df, encoding, delimiter = detect_encoding_and_delimiter(stored_path)
+        except Exception as parse_err:
+            if os.path.exists(stored_path):
+                os.remove(stored_path)
+            return {"success": False, "error": str(parse_err)}
+
+        rows_count = len(df)
+        cols_count = len(df.columns)
+
+        if mode == "replace" and replace_dataset_id:
+            # Delete old file from disk
+            old_ds = db.query(Dataset).filter(Dataset.id == replace_dataset_id).first()
+            if old_ds:
+                if os.path.exists(old_ds.file_path):
+                    try:
+                        os.remove(old_ds.file_path)
+                    except Exception:
+                        pass
+                
+                # Update existing DB record
+                old_ds.dataset_name = dataset_display_name
+                old_ds.original_filename = uploaded_file.name
+                old_ds.stored_filename = stored_name
+                old_ds.upload_time = datetime.utcnow()
+                old_ds.file_size = file_size
+                old_ds.rows = rows_count
+                old_ds.columns = cols_count
+                old_ds.status = "Updated"
+                old_ds.uploaded_by = email
+                old_ds.file_path = stored_path
+                old_ds.encoding = encoding
+                old_ds.delimiter = delimiter
+                old_ds.is_active = True
+                
+                # Deactivate others
+                db.query(Dataset).filter(Dataset.id != old_ds.id).update({Dataset.is_active: False})
+                db.commit()
+                db.refresh(old_ds)
+                
+                return {
+                    "success": True,
+                    "dataset_id": old_ds.id,
+                    "dataset_name": old_ds.dataset_name,
+                    "rows": old_ds.rows,
+                    "columns": old_ds.columns,
+                    "df": df,
+                    "action": "replaced"
+                }
+
+        # New or Keep Both registration
         new_ds = Dataset(
-            dataset_name=base,  # Default name is original name without extension
+            dataset_name=dataset_display_name,
             original_filename=uploaded_file.name,
             stored_filename=stored_name,
             file_size=file_size,
-            rows=rows,
-            columns=cols,
+            rows=rows_count,
+            columns=cols_count,
             status="Uploaded",
             uploaded_by=email,
             file_path=stored_path,
@@ -154,41 +201,34 @@ def save_uploaded_file(uploaded_file, email: str = "system") -> dict:
         db.add(new_ds)
         db.commit()
         db.refresh(new_ds)
-        logger.info(f"Registered dataset '{new_ds.dataset_name}' in DB with ID {new_ds.id}")
-        
-        # If there are no other active datasets, make this one active
-        active_exists = db.query(Dataset).filter(Dataset.is_active == True).first()
-        if not active_exists:
-            new_ds.is_active = True
-            db.commit()
-            logger.info(f"Made dataset '{new_ds.dataset_name}' active automatically as it is the only one.")
+
+        # Check active status: if no active dataset, make this one active
+        active_count = db.query(Dataset).filter(Dataset.is_active == True).count()
+        if active_count == 0:
+            set_active_dataset(new_ds.id)
 
         return {
             "success": True,
             "dataset_id": new_ds.id,
             "dataset_name": new_ds.dataset_name,
-            "original_filename": new_ds.original_filename,
-            "stored_filename": new_ds.stored_filename,
-            "file_size": new_ds.file_size,
             "rows": new_ds.rows,
             "columns": new_ds.columns,
-            "encoding": new_ds.encoding,
-            "delimiter": new_ds.delimiter,
-            "file_path": new_ds.file_path,
-            "df": df
+            "df": df,
+            "action": "created"
         }
+
     except Exception as e:
         db.rollback()
-        logger.error(f"Failed to register dataset in database: {str(e)}")
-        if os.path.exists(stored_path):
+        logger.error(f"Failed to process dataset upload: {str(e)}")
+        if 'stored_path' in locals() and os.path.exists(stored_path):
             os.remove(stored_path)
-        return {"success": False, "error": f"Database registration failed: {str(e)}"}
+        return {"success": False, "error": f"Upload processing error: {str(e)}"}
     finally:
         db.close()
 
 def set_active_dataset(dataset_id: int) -> bool:
     """
-    Sets the active dataset. Marks all other datasets as inactive.
+    Sets dataset_id as the single active dataset. All other datasets are deactivated.
     """
     db = SessionLocal()
     try:
@@ -197,48 +237,58 @@ def set_active_dataset(dataset_id: int) -> bool:
             logger.warning(f"Could not find dataset with ID {dataset_id} to set active.")
             return False
         
-        # Deactivate all
         db.query(Dataset).update({Dataset.is_active: False})
-        # Activate target
         target.is_active = True
         db.commit()
-        logger.info(f"Dataset '{target.dataset_name}' (ID {target.id}) is now active.")
+        logger.info(f"Dataset '{target.dataset_name}' (ID {target.id}) activated.")
         return True
     except Exception as e:
         db.rollback()
-        logger.error(f"Failed to set active dataset: {str(e)}")
+        logger.error(f"Failed setting active dataset: {str(e)}")
         return False
     finally:
         db.close()
 
 def delete_dataset(dataset_id: int) -> bool:
     """
-    Deletes the dataset from DB and deletes its physical file from disk.
+    Deletes dataset record from DB and file from disk.
+    If deleted dataset was active, automatically promotes the next available dataset to Active.
     """
     db = SessionLocal()
     try:
         target = db.query(Dataset).filter(Dataset.id == dataset_id).first()
         if not target:
-            logger.warning(f"Could not find dataset with ID {dataset_id} to delete.")
+            logger.warning(f"Dataset ID {dataset_id} not found for deletion.")
             return False
 
-        # Delete file from disk
-        path = target.file_path
-        if os.path.exists(path):
+        was_active = target.is_active
+        file_path = target.file_path
+
+        # Delete disk file
+        if os.path.exists(file_path):
             try:
-                os.remove(path)
-                logger.info(f"Deleted physical file from disk: {path}")
-            except Exception as disk_err:
-                logger.error(f"Error deleting file from disk: {str(disk_err)}")
-        
-        # Delete from DB
+                os.remove(file_path)
+                logger.info(f"Removed physical file: {file_path}")
+            except Exception as fe:
+                logger.error(f"Error removing physical file: {str(fe)}")
+
+        # Delete database record
         db.delete(target)
         db.commit()
-        logger.info(f"Deleted dataset record with ID {dataset_id} from database.")
+
+        # If deleted dataset was active, auto-assign next available dataset as active
+        if was_active:
+            next_ds = db.query(Dataset).order_by(Dataset.upload_time.desc()).first()
+            if next_ds:
+                next_ds.is_active = True
+                db.commit()
+                logger.info(f"Auto-assigned dataset '{next_ds.dataset_name}' (ID {next_ds.id}) as active.")
+
         return True
     except Exception as e:
         db.rollback()
-        logger.error(f"Failed to delete dataset: {str(e)}")
+        logger.error(f"Failed deleting dataset ID {dataset_id}: {str(e)}")
         return False
     finally:
         db.close()
+

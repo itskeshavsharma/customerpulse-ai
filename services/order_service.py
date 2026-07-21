@@ -1,12 +1,123 @@
 import random
 import uuid
 from datetime import datetime, timedelta
+from dataclasses import dataclass
+from typing import Optional
 
 from database.connection import SessionLocal
 from models.order import Order
 from models.product import Product
+from models.stock_movement import StockMovement
 from models.vendor import Vendor
 from utils.logger import logger
+
+
+# ── Return type for create_order ─────────────────────────────────────────────
+@dataclass
+class OrderResult:
+    success: bool
+    message: str
+    order_id: Optional[str] = None
+
+
+def create_order(
+    product_id: int,
+    quantity: int,
+    customer_name: str,
+    customer_email: str,
+    shipping_address: str,
+    payment_method: str,
+    placed_by: str,           # email of the user placing the order (for audit log)
+) -> OrderResult:
+    """
+    Place a new order with full inventory validation.
+
+    Steps (all inside a single transaction):
+      1. Lock the Product row and verify stock.
+      2. If quantity > stock_quantity → return failure (no DB changes).
+      3. Deduct stock_quantity.
+      4. Create a StockMovement record (type OUT).
+      5. Create and persist the Order.
+
+    Returns an OrderResult indicating success/failure and the new order_id.
+    """
+    db = SessionLocal()
+    try:
+        # 1. Fetch product (with a lock so concurrent orders don't race)
+        product = db.query(Product).filter(Product.id == product_id).with_for_update().first()
+
+        if not product:
+            return OrderResult(success=False, message="Product not found.")
+
+        # 2. Stock validation — prevents negative stock
+        if quantity <= 0:
+            return OrderResult(success=False, message="Quantity must be at least 1.")
+
+        if quantity > product.stock_quantity:
+            return OrderResult(
+                success=False,
+                message=(
+                    f"Insufficient stock. Requested: {quantity}, "
+                    f"Available: {product.stock_quantity}."
+                ),
+            )
+
+        previous_stock = product.stock_quantity
+        new_stock = previous_stock - quantity
+
+        # 3. Deduct stock
+        product.stock_quantity = new_stock
+        product.updated_at = datetime.utcnow()
+
+        # 4. Create StockMovement (OUT)
+        movement = StockMovement(
+            product_id=product.id,
+            action="Reduce",          # matches the existing action vocabulary used in Inventory
+            previous_stock=previous_stock,
+            new_stock=new_stock,
+            reason=f"Order placed — quantity {quantity}",
+            updated_by=placed_by,
+            created_at=datetime.utcnow(),
+        )
+        db.add(movement)
+
+        # 5. Create Order
+        new_order_id = f"ORD-{uuid.uuid4().hex[:8].upper()}"
+        order = Order(
+            order_id=new_order_id,
+            vendor_id=product.vendor_id,
+            product_id=product.id,
+            customer_name=customer_name,
+            customer_email=customer_email,
+            shipping_address=shipping_address,
+            sku=product.sku,
+            product_name=product.name,
+            quantity=quantity,
+            unit_price=product.selling_price,
+            total_amount=product.selling_price * quantity,
+            payment_method=payment_method,
+            payment_status="Pending",
+            order_status="Pending",
+            created_at=datetime.utcnow(),
+            updated_at=datetime.utcnow(),
+        )
+        db.add(order)
+
+        # Commit everything atomically
+        db.commit()
+
+        logger.info(
+            f"Order {new_order_id} created — product_id={product.id}, "
+            f"qty={quantity}, stock {previous_stock}→{new_stock}, placed_by={placed_by}"
+        )
+        return OrderResult(success=True, message="Order placed successfully.", order_id=new_order_id)
+
+    except Exception as exc:
+        db.rollback()
+        logger.error(f"create_order failed: {exc}")
+        return OrderResult(success=False, message="An unexpected error occurred. Please try again.")
+    finally:
+        db.close()
 
 
 def get_orders(vendor_id: int | None = None) -> list:

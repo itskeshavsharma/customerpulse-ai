@@ -5,59 +5,125 @@ from utils.state import get_session_state
 from database.connection import SessionLocal
 from models.user import User
 from services.vendor_service import get_vendor_by_user_id
-from services.inventory_service import (
-    get_inventory, update_stock, update_min_max_stock, 
-    transfer_warehouse, get_stock_movements
-)
+from models.product import Product
+from models.stock_movement import StockMovement
+from models.vendor import Vendor
+import datetime
+from sqlalchemy import func
 
 
 @st.dialog("Update Stock")
-def update_stock_modal(product, current_user_email):
-    st.markdown(f"Update stock for **{product.name}**")
-    c1, c2 = st.columns(2)
-    with c1:
-        action = st.selectbox("Action", ["Increase", "Reduce", "Set Exact"])
-    with c2:
-        amount = st.number_input("Amount / New Stock", min_value=0, step=1)
-    
-    reason = st.text_input("Reason (Optional)")
-    
-    if st.button("Save Changes", type="primary", use_container_width=True):
-        new_stock = product.stock_quantity
-        if action == "Increase":
-            new_stock += amount
-        elif action == "Reduce":
-            new_stock = max(0, new_stock - amount)
-        elif action == "Set Exact":
-            new_stock = amount
+def update_stock_modal(product_id, current_user_email):
+    db = SessionLocal()
+    try:
+        product = db.query(Product).filter(Product.id == product_id).first()
+        if not product:
+            st.error("Product not found.")
+            return
             
-        if update_stock(product.id, new_stock, action, reason, current_user_email):
+        st.markdown(f"Update stock for **{product.name}**")
+        c1, c2 = st.columns(2)
+        with c1:
+            action = st.selectbox("Action", ["Increase", "Reduce", "Set Exact"])
+        with c2:
+            amount = st.number_input("Amount / New Stock", min_value=0, step=1)
+        
+        reason = st.text_input("Reason (Optional)")
+        
+        if st.button("Save Changes", type="primary", use_container_width=True):
+            previous_stock = product.stock_quantity
+            new_stock = previous_stock
+            if action == "Increase":
+                new_stock += amount
+            elif action == "Reduce":
+                new_stock = max(0, new_stock - amount)
+            elif action == "Set Exact":
+                new_stock = amount
+                
+            product.stock_quantity = new_stock
+            
+            # Log movement
+            movement = StockMovement(
+                product_id=product_id,
+                action=action,
+                previous_stock=previous_stock,
+                new_stock=new_stock,
+                reason=reason,
+                updated_by=current_user_email
+            )
+            db.add(movement)
+            db.commit()
             st.success("Stock updated!")
             st.rerun()
+    except Exception as e:
+        db.rollback()
+        st.error(f"Error updating stock: {e}")
+    finally:
+        db.close()
+
 
 @st.dialog("Transfer Warehouse")
-def transfer_warehouse_modal(product, current_user_email):
-    st.markdown(f"Transfer **{product.name}** to a new warehouse.")
-    new_wh = st.text_input("New Warehouse Name", value=product.warehouse or "")
-    
-    if st.button("Transfer", type="primary", use_container_width=True):
-        if transfer_warehouse(product.id, new_wh, current_user_email):
+def transfer_warehouse_modal(product_id, current_user_email):
+    db = SessionLocal()
+    try:
+        product = db.query(Product).filter(Product.id == product_id).first()
+        if not product:
+            st.error("Product not found.")
+            return
+            
+        st.markdown(f"Transfer **{product.name}** to a new warehouse.")
+        new_wh = st.text_input("New Warehouse Name", value=product.warehouse or "")
+        
+        if st.button("Transfer", type="primary", use_container_width=True):
+            old_warehouse = product.warehouse
+            product.warehouse = new_wh
+            
+            movement = StockMovement(
+                product_id=product_id,
+                action="Transfer",
+                previous_stock=product.stock_quantity,
+                new_stock=product.stock_quantity,
+                reason=f"Transferred from {old_warehouse} to {new_wh}",
+                updated_by=current_user_email
+            )
+            db.add(movement)
+            db.commit()
             st.success("Warehouse updated!")
             st.rerun()
+    except Exception as e:
+        db.rollback()
+        st.error(f"Error transferring warehouse: {e}")
+    finally:
+        db.close()
+
 
 @st.dialog("Update Thresholds")
-def update_thresholds_modal(product):
-    st.markdown(f"Set Min/Max stock for **{product.name}**")
-    c1, c2 = st.columns(2)
-    with c1:
-        min_s = st.number_input("Minimum Stock", min_value=0, step=1, value=int(product.min_stock))
-    with c2:
-        max_s = st.number_input("Maximum Stock", min_value=0, step=1, value=int(product.max_stock))
-        
-    if st.button("Save Thresholds", type="primary", use_container_width=True):
-        if update_min_max_stock(product.id, min_s, max_s):
+def update_thresholds_modal(product_id):
+    db = SessionLocal()
+    try:
+        product = db.query(Product).filter(Product.id == product_id).first()
+        if not product:
+            st.error("Product not found.")
+            return
+            
+        st.markdown(f"Set Min/Max stock for **{product.name}**")
+        c1, c2 = st.columns(2)
+        with c1:
+            min_s = st.number_input("Minimum Stock", min_value=0, step=1, value=int(product.min_stock))
+        with c2:
+            max_s = st.number_input("Maximum Stock", min_value=0, step=1, value=int(product.max_stock))
+            
+        if st.button("Save Thresholds", type="primary", use_container_width=True):
+            product.min_stock = min_s
+            product.max_stock = max_s
+            db.commit()
             st.success("Thresholds updated!")
             st.rerun()
+    except Exception as e:
+        db.rollback()
+        st.error(f"Error updating thresholds: {e}")
+    finally:
+        db.close()
 
 
 def render():
@@ -109,23 +175,79 @@ def render():
         unsafe_allow_html=True
     )
 
-    inventory_data = get_inventory(vendor_id)
-    movements_data = get_stock_movements(vendor_id)
+    db = SessionLocal()
+    try:
+        # Load products with vendor info from the database
+        query = db.query(Product, Vendor.business_name).outerjoin(Vendor, Product.vendor_id == Vendor.id)
+        if vendor_id is not None:
+            query = query.filter(Product.vendor_id == vendor_id)
+        inventory_data = query.order_by(Product.created_at.desc()).all()
+        
+        # Load stock movements
+        mov_query = db.query(StockMovement, Product.name).join(Product, StockMovement.product_id == Product.id)
+        if vendor_id is not None:
+            mov_query = mov_query.filter(Product.vendor_id == vendor_id)
+        movements_data = mov_query.order_by(StockMovement.created_at.desc()).limit(200).all()
+
+        # --- SQLAlchemy direct KPI Calculations ---
+        # 1. Total Products
+        total_products_query = db.query(Product)
+        if vendor_id is not None:
+            total_products_query = total_products_query.filter(Product.vendor_id == vendor_id)
+        total_items = total_products_query.count()
+
+        # 2. Total Stock
+        total_stock_query = db.query(func.sum(Product.stock_quantity))
+        if vendor_id is not None:
+            total_stock_query = total_stock_query.filter(Product.vendor_id == vendor_id)
+        total_stock_res = total_stock_query.scalar()
+        total_stock = int(total_stock_res) if total_stock_res is not None else 0
+
+        # 3. Inventory Value
+        total_value_query = db.query(func.sum(Product.stock_quantity * Product.selling_price))
+        if vendor_id is not None:
+            total_value_query = total_value_query.filter(Product.vendor_id == vendor_id)
+        total_value_res = total_value_query.scalar()
+        total_value = float(total_value_res) if total_value_res is not None else 0.0
+
+        # 4. Low Stock Products (stock_quantity <= min_stock)
+        low_stock_query = db.query(Product).filter(Product.stock_quantity <= Product.min_stock)
+        if vendor_id is not None:
+            low_stock_query = low_stock_query.filter(Product.vendor_id == vendor_id)
+        low_stock_count = low_stock_query.count()
+
+        # 5. Out Of Stock Products (stock_quantity == 0)
+        out_of_stock_query = db.query(Product).filter(Product.stock_quantity == 0)
+        if vendor_id is not None:
+            out_of_stock_query = out_of_stock_query.filter(Product.vendor_id == vendor_id)
+        out_of_stock_count = out_of_stock_query.count()
+
+        # 6. Average Stock
+        avg_stock_query = db.query(func.avg(Product.stock_quantity))
+        if vendor_id is not None:
+            avg_stock_query = avg_stock_query.filter(Product.vendor_id == vendor_id)
+        avg_stock_res = avg_stock_query.scalar()
+        avg_stock = float(avg_stock_res) if avg_stock_res is not None else 0.0
+
+    finally:
+        db.close()
 
     # --- Calculations ---
-    total_items = len(inventory_data)
-    total_stock = sum(p.Product.stock_quantity for p in inventory_data)
-    total_value = sum(p.Product.stock_quantity * p.Product.selling_price for p in inventory_data)
-    avg_stock = total_stock / total_items if total_items > 0 else 0
-    
     out_of_stock_prods = [p for p in inventory_data if p.Product.stock_quantity == 0]
-    low_stock_prods = [p for p in inventory_data if 0 < p.Product.stock_quantity < p.Product.min_stock]
+    low_stock_prods = [p for p in inventory_data if 0 < p.Product.stock_quantity <= p.Product.min_stock]
     
-    # Mocking today's movements from history
-    import datetime
-    today = datetime.datetime.utcnow().date()
-    stock_in_today = sum(m.StockMovement.new_stock - m.StockMovement.previous_stock for m in movements_data if m.StockMovement.created_at.date() == today and m.StockMovement.new_stock > m.StockMovement.previous_stock)
-    stock_out_today = sum(m.StockMovement.previous_stock - m.StockMovement.new_stock for m in movements_data if m.StockMovement.created_at.date() == today and m.StockMovement.new_stock < m.StockMovement.previous_stock)
+    # Calculate today's stock movements
+    today = datetime.date.today()
+    stock_in_today = sum(
+        m.StockMovement.new_stock - m.StockMovement.previous_stock 
+        for m in movements_data 
+        if m.StockMovement.created_at.date() == today and m.StockMovement.new_stock > m.StockMovement.previous_stock
+    )
+    stock_out_today = sum(
+        m.StockMovement.previous_stock - m.StockMovement.new_stock 
+        for m in movements_data 
+        if m.StockMovement.created_at.date() == today and m.StockMovement.new_stock < m.StockMovement.previous_stock
+    )
 
     # --- Alerts Panel ---
     if low_stock_prods or out_of_stock_prods:
@@ -144,11 +266,12 @@ def render():
         st.markdown(
             f"""
             <div class="kpi-container">
-                <div class="kpi-card"><div class="kpi-label">Total Items</div><div class="kpi-value">{total_items}</div></div>
+                <div class="kpi-card"><div class="kpi-label">Total Products</div><div class="kpi-value">{total_items}</div></div>
                 <div class="kpi-card"><div class="kpi-label">Total Stock</div><div class="kpi-value">{total_stock}</div></div>
-                <div class="kpi-card"><div class="kpi-label">Stock In (Today)</div><div class="kpi-value" style="color:#059669;">+{stock_in_today}</div></div>
-                <div class="kpi-card"><div class="kpi-label">Stock Out (Today)</div><div class="kpi-value" style="color:#DC2626;">-{stock_out_today}</div></div>
-                <div class="kpi-card"><div class="kpi-label">Total Value</div><div class="kpi-value">${total_value:,.2f}</div></div>
+                <div class="kpi-card"><div class="kpi-label">Inventory Value</div><div class="kpi-value">${total_value:,.2f}</div></div>
+                <div class="kpi-card"><div class="kpi-label">Low Stock</div><div class="kpi-value">{low_stock_count}</div></div>
+                <div class="kpi-card"><div class="kpi-label">Out Of Stock</div><div class="kpi-value">{out_of_stock_count}</div></div>
+                <div class="kpi-card"><div class="kpi-label">Average Stock</div><div class="kpi-value">{avg_stock:.1f}</div></div>
             </div>
             """, unsafe_allow_html=True
         )
@@ -226,11 +349,11 @@ def render():
                 with c6:
                     ac1, ac2, ac3 = st.columns(3)
                     with ac1:
-                        if st.button("±", key=f"st_{prod.id}", help="Update Stock"): update_stock_modal(prod, user_email)
+                        if st.button("±", key=f"st_{prod.id}", help="Update Stock"): update_stock_modal(prod.id, user_email)
                     with ac2:
-                        if st.button("📍", key=f"wh_{prod.id}", help="Transfer Warehouse"): transfer_warehouse_modal(prod, user_email)
+                        if st.button("📍", key=f"wh_{prod.id}", help="Transfer Warehouse"): transfer_warehouse_modal(prod.id, user_email)
                     with ac3:
-                        if st.button("⚙", key=f"th_{prod.id}", help="Update Min/Max"): update_thresholds_modal(prod)
+                        if st.button("⚙", key=f"th_{prod.id}", help="Update Min/Max"): update_thresholds_modal(prod.id)
             else:
                 c1, c2, c3, c4, c5 = st.columns([2.5, 1.5, 1.5, 1, 1.5], vertical_alignment="center")
                 with c1: st.markdown(f"<div style='font-weight:600; font-size:14px;'>{prod.name}</div><div style='font-size:12px; color:#6B7280; font-family:monospace;'>{prod.sku}</div>", unsafe_allow_html=True)
@@ -240,11 +363,11 @@ def render():
                 with c5:
                     ac1, ac2, ac3 = st.columns(3)
                     with ac1:
-                        if st.button("±", key=f"st_{prod.id}", help="Update Stock"): update_stock_modal(prod, user_email)
+                        if st.button("±", key=f"st_{prod.id}", help="Update Stock"): update_stock_modal(prod.id, user_email)
                     with ac2:
-                        if st.button("📍", key=f"wh_{prod.id}", help="Transfer Warehouse"): transfer_warehouse_modal(prod, user_email)
+                        if st.button("📍", key=f"wh_{prod.id}", help="Transfer Warehouse"): transfer_warehouse_modal(prod.id, user_email)
                     with ac3:
-                        if st.button("⚙", key=f"th_{prod.id}", help="Update Min/Max"): update_thresholds_modal(prod)
+                        if st.button("⚙", key=f"th_{prod.id}", help="Update Min/Max"): update_thresholds_modal(prod.id)
             st.markdown('</div>', unsafe_allow_html=True)
 
     with tab2:

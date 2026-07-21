@@ -1,36 +1,66 @@
 /* Import Inter Font */
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
 
-/* Global Canvas & Layout Overrides */
+/* Global Canvas & Layout Overrides scaled to ~75% natural proportion */
 html, body, [data-testid="stAppViewContainer"], [data-testid="stHeader"] {
     background-color: #FFFFFF !important;
     color: #111111 !important;
     font-family: 'Inter', sans-serif !important;
+    font-size: 12.5px !important;
 }
 
-/* Sidebar Styling - Clean White with Soft Border */
+/* Page Headings scaled down (~75%) */
+h1, [data-testid="stMarkdownContainer"] h1 {
+    font-size: 21px !important;
+    font-weight: 800 !important;
+    margin-bottom: 0.6rem !important;
+    letter-spacing: -0.02em !important;
+}
+
+h2, [data-testid="stMarkdownContainer"] h2 {
+    font-size: 16.5px !important;
+    font-weight: 700 !important;
+    margin-bottom: 0.45rem !important;
+    letter-spacing: -0.01em !important;
+}
+
+h3, [data-testid="stMarkdownContainer"] h3 {
+    font-size: 13.5px !important;
+    font-weight: 600 !important;
+    margin-bottom: 0.35rem !important;
+}
+
+p, [data-testid="stMarkdownContainer"] p {
+    font-size: 12px !important;
+    line-height: 1.45 !important;
+}
+
+/* Sidebar Styling - Scaled Width (215px) & Compact Spacing */
 [data-testid="stSidebar"] {
     background-color: #FFFFFF !important;
     border-right: 1px solid #E5E7EB !important;
+    width: 215px !important;
+    min-width: 215px !important;
+    max-width: 215px !important;
 }
 
 [data-testid="stSidebar"] [data-testid="stMarkdown"] h2, 
 [data-testid="stSidebar"] [data-testid="stMarkdown"] h3, 
 [data-testid="stSidebar"] .stCaption {
     color: #6B7280 !important;
-    font-size: 11px !important;
-    font-weight: 600 !important;
+    font-size: 9.5px !important;
+    font-weight: 700 !important;
     text-transform: uppercase !important;
     letter-spacing: 0.08em !important;
-    margin-top: 24px !important;
-    margin-bottom: 12px !important;
+    margin-top: 14px !important;
+    margin-bottom: 6px !important;
     opacity: 1.0 !important;
 }
 
 /* Custom Scrollbars */
 ::-webkit-scrollbar {
-    width: 6px;
-    height: 6px;
+    width: 5px;
+    height: 5px;
 }
 ::-webkit-scrollbar-track {
     background: #FFFFFF;
@@ -43,46 +73,46 @@ html, body, [data-testid="stAppViewContainer"], [data-testid="stHeader"] {
     background: #6B7280;
 }
 
-/* Premium Card White Minimalist Styles - 16px border radius */
+/* Premium Card Scaled Styles (~75%) */
 .premium-card {
     background: #FFFFFF !important;
     border: 1px solid #E5E7EB !important;
-    border-radius: 16px !important;
-    padding: 28px !important;
-    margin-bottom: 24px !important;
-    box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.05), 0 1px 2px 0 rgba(0, 0, 0, 0.03) !important;
+    border-radius: 12px !important;
+    padding: 16px 18px !important;
+    margin-bottom: 16px !important;
+    box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.04) !important;
     transition: all 0.2s ease !important;
 }
 
 .premium-card:hover {
     border-color: #D1D5DB !important;
-    box-shadow: 0 4px 12px 0 rgba(0, 0, 0, 0.05) !important;
+    box-shadow: 0 3px 8px 0 rgba(0, 0, 0, 0.05) !important;
 }
 
-/* 6 Premium KPI Grid & Cards */
+/* Premium KPI Grid & Cards Scaled (~75%) */
 .kpi-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-    gap: 18px;
-    margin-bottom: 28px;
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    gap: 12px;
+    margin-bottom: 18px;
     width: 100%;
 }
 
 .kpi-card {
     background: #FFFFFF;
     border: 1px solid #E5E7EB;
-    border-radius: 16px;
-    padding: 24px;
+    border-radius: 12px;
+    padding: 14px 16px;
     position: relative;
     overflow: hidden;
     transition: all 0.2s ease;
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.02);
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.02);
 }
 
 .kpi-card:hover {
-    transform: translateY(-2px);
+    transform: translateY(-1px);
     border-color: #111111;
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
+    box-shadow: 0 3px 8px rgba(0, 0, 0, 0.04);
 }
 
 .kpi-header {
@@ -90,27 +120,27 @@ html, body, [data-testid="stAppViewContainer"], [data-testid="stHeader"] {
     justify-content: space-between;
     align-items: center;
     color: #6B7280;
-    font-size: 11px;
+    font-size: 9.5px;
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.05em;
 }
 
 .kpi-value {
-    font-size: 26px;
+    font-size: 19px;
     font-weight: 700;
     color: #111111;
-    margin-top: 8px;
-    margin-bottom: 4px;
+    margin-top: 4px;
+    margin-bottom: 2px;
     letter-spacing: -0.02em;
 }
 
 .kpi-delta {
-    font-size: 12px;
+    font-size: 10px;
     font-weight: 600;
     display: flex;
     align-items: center;
-    gap: 4px;
+    gap: 3px;
 }
 
 .kpi-delta.positive {
@@ -121,13 +151,13 @@ html, body, [data-testid="stAppViewContainer"], [data-testid="stHeader"] {
     color: #EF4444;
 }
 
-/* User Profile Card inside Sidebar */
+/* User Profile Card inside Sidebar (~75% scaled) */
 .user-profile-box {
     background: #FFFFFF;
     border: 1px solid #E5E7EB;
-    padding: 12px 14px;
-    border-radius: 12px;
-    margin-bottom: 20px;
+    padding: 8px 10px;
+    border-radius: 10px;
+    margin-bottom: 14px;
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -137,13 +167,13 @@ html, body, [data-testid="stAppViewContainer"], [data-testid="stHeader"] {
 .user-info-inner {
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: 8px;
     overflow: hidden;
 }
 
 .user-avatar {
-    width: 32px;
-    height: 32px;
+    width: 24px;
+    height: 24px;
     border-radius: 50%;
     background: #111111;
     display: flex;
@@ -436,9 +466,9 @@ html, body, [data-testid="stAppViewContainer"], [data-testid="stHeader"] {
     border: 2px solid #FFFFFF;
 }
 
-/* Tab Overrides Light */
+/* Tab Overrides Light Scaled (~75%) */
 .stTabs [data-baseweb="tab-list"] {
-    gap: 8px !important;
+    gap: 6px !important;
     background-color: transparent !important;
     padding: 0 !important;
 }
@@ -448,8 +478,9 @@ html, body, [data-testid="stAppViewContainer"], [data-testid="stHeader"] {
     border: 1px solid #E5E7EB !important;
     color: #6B7280 !important;
     border-radius: 6px 6px 0 0 !important;
-    padding: 10px 16px !important;
+    padding: 6px 12px !important;
     font-weight: 600 !important;
+    font-size: 11.5px !important;
 }
 
 .stTabs [data-baseweb="tab"][aria-selected="true"] {
@@ -458,23 +489,29 @@ html, body, [data-testid="stAppViewContainer"], [data-testid="stHeader"] {
     border-color: #4F46E5 !important;
 }
 
-/* Input Fields overrides Light */
-.stTextInput input, .stTextArea textarea, .stSelectbox [data-baseweb="select"] {
+/* Input Fields & Form Controls Scaled (~75%) */
+.stTextInput input, 
+.stTextArea textarea, 
+.stSelectbox [data-baseweb="select"] {
     background-color: #FFFFFF !important;
     color: #111111 !important;
     border: 1px solid #D1D5DB !important;
-    border-radius: 8px !important;
-    height: 48px !important;
+    border-radius: 7px !important;
+    height: 36px !important;
+    min-height: 36px !important;
+    font-size: 12px !important;
 }
 
-/* Button overrides - Solid Accent details */
+/* Button Overrides Scaled (~75%) */
 button[kind="primary"], .stButton > button {
     background: #4F46E5 !important;
     color: #FFFFFF !important;
     border: 1px solid #4F46E5 !important;
-    border-radius: 8px !important;
-    padding: 10px 20px !important;
+    border-radius: 7px !important;
+    padding: 6px 14px !important;
+    font-size: 12px !important;
     font-weight: 600 !important;
+    min-height: 32px !important;
     box-shadow: none !important;
     transition: all 0.15s ease !important;
 }
@@ -489,14 +526,17 @@ button[kind="primary"]:hover, .stButton > button:hover {
     background: #FFFFFF !important;
     color: #374151 !important;
     border: 1px solid #D1D5DB !important;
-    border-radius: 8px !important;
+    border-radius: 7px !important;
+    font-size: 12px !important;
+    padding: 6px 14px !important;
+    min-height: 32px !important;
 }
 .secondary-btn-mock button:hover {
     background: #F9FAFB !important;
     border-color: #9CA3AF !important;
 }
 
-/* Sidebar Navigation Buttons */
+/* Sidebar Navigation Buttons Scaled (~75%) */
 [data-testid="stSidebar"] .stButton > button {
     background-color: #FFFFFF !important;
     background: #FFFFFF !important;
@@ -504,17 +544,19 @@ button[kind="primary"]:hover, .stButton > button:hover {
     border: 1px solid transparent !important;
     text-align: left !important;
     justify-content: flex-start !important;
-    padding: 8px 12px !important;
-    font-size: 14px !important;
+    padding: 5px 8px !important;
+    font-size: 11.5px !important;
     font-weight: 600 !important;
-    border-radius: 8px !important;
-    margin: 2px 0 !important;
+    border-radius: 6px !important;
+    margin: 1px 0 !important;
+    min-height: 30px !important;
     box-shadow: none !important;
 }
 [data-testid="stSidebar"] .stButton > button p,
 [data-testid="stSidebar"] .stButton > button span {
     font-weight: 600 !important;
     color: #111111 !important;
+    font-size: 11.5px !important;
 }
 [data-testid="stSidebar"] .stButton > button:hover {
     background-color: #F1F5F9 !important;
@@ -522,19 +564,15 @@ button[kind="primary"]:hover, .stButton > button:hover {
     color: #000000 !important;
     border-color: transparent !important;
 }
-[data-testid="stSidebar"] .stButton > button:hover p,
-[data-testid="stSidebar"] .stButton > button:hover span {
-    color: #000000 !important;
-}
 
-/* Active Navigation Item Grayscale styling with Hover Effect */
+/* Active Navigation Item Scaled (~75%) */
 .active-nav-item {
     background-color: #F3F4F6 !important;
-    border-left: 4px solid #111111 !important;
-    border-radius: 0 8px 8px 0 !important;
-    padding: 8px 12px !important;
-    margin: 2px 0 2px -4px !important;
-    font-size: 14px !important;
+    border-left: 3px solid #111111 !important;
+    border-radius: 0 6px 6px 0 !important;
+    padding: 5px 8px !important;
+    margin: 1px 0 1px -3px !important;
+    font-size: 11.5px !important;
     font-weight: 700 !important;
     color: #111111 !important;
     cursor: pointer !important;
@@ -929,23 +967,35 @@ body:has(.login-shell-anchor) .stButton > button { min-height: 42px; border-radi
 }
 
 
-/* --- GLOBAL PADDING & HEADER REDUCTION --- */
+/* --- GLOBAL TOP PADDING & WHITESPACE ELIMINATION --- */
 
-/* Main content block ki top padding kam karne ke liye */
-div[data-testid="stMainBlockContainer"] {
-    padding-top: 1.5rem !important;
-    padding-bottom: 1rem !important;
-}
-
-/* Global header element ka blank space remove karne ke liye */
+/* Eliminate default Streamlit 6rem top header height */
 div[data-testid="stHeader"] {
-    height: 3rem !important;
+    height: 0 !important;
+    min-height: 0 !important;
+    padding: 0 !important;
+    margin: 0 !important;
     background: transparent !important;
 }
 
-/* --- SIDEBAR TOP PADDING FIX --- */
+/* Sidebar Top Padding: Starts logo and user profile 16px from top */
+div[data-testid="stSidebarUserContent"],
+div[data-testid="stSidebarContent"] {
+    padding-top: 1rem !important;
+    padding-left: 0.85rem !important;
+    padding-right: 0.85rem !important;
+}
 
-/* Sidebar ke andar ki top padding ko ekdum sahi aur crisp karne ke liye */
-div[data-testid="stSidebarUserContent"] {
-    padding-top: 1.5rem !important;
+/* Main Content Block Top Padding: Brings page titles and cards close to top */
+div[data-testid="stMainBlockContainer"] {
+    padding-top: 1.25rem !important;
+    padding-bottom: 1.5rem !important;
+    padding-left: 2rem !important;
+    padding-right: 2rem !important;
+}
+
+/* Remove initial gap from first element inside main block */
+div[data-testid="stMainBlockContainer"] > div:first-child {
+    margin-top: 0 !important;
+    padding-top: 0 !important;
 }
