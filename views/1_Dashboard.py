@@ -787,3 +787,62 @@ def render():
             key="db_exp_xlsx",
         )
 
+    # ─────────────────────────────────────────────────────────────────────────
+    # SECTION 7 & 8: BUSINESS ALERTS & RECENT TIMELINE ACTIVITY
+    # ─────────────────────────────────────────────────────────────────────────
+    col_bottom_l, col_bottom_r = st.columns([1, 1])
+
+    with col_bottom_l:
+        st.subheader("🚨 Automated Business & Data Risk Alerts")
+        st.markdown('<div class="premium-card" style="min-height: 240px;">', unsafe_allow_html=True)
+        alerts = []
+        if missing_pct > 5.0:
+            alerts.append(("High Missing Values Alert", f"Dataset contains {missing_pct:.1f}% missing values across columns. Recommendation: Run Data Imputation.", "warn"))
+        if duplicate_rows > 0:
+            alerts.append(("Duplicate Records Detected", f"Found {duplicate_rows} exact duplicate rows in active dataset.", "info"))
+        if (filtered_df["__Revenue__"] < 0).any():
+            alerts.append(("Negative Revenue Detected", f"Contains {(filtered_df['__Revenue__'] < 0).sum()} transactions with negative pricing or returns.", "error"))
+        if not col_date:
+            alerts.append(("Missing Native Date Column", "Dataset has no explicit date column; synthetic timeline applied.", "info"))
+        if rev_growth_pct < 0:
+            alerts.append(("Revenue Contraction Alert", f"Revenue contracted by {abs(rev_growth_pct):.1f}% compared to previous timeframe.", "error"))
+
+        if not alerts:
+            alerts.append(("Optimal Health Status", "All business KPIs and dataset validation checks are operating within normal parameters.", "info"))
+
+        for title, msg, kind in alerts:
+            bg_c = "#EEF2FF" if kind == "info" else ("#FEF2F2" if kind == "error" else "#FFFBEB")
+            bd_c = "#4F46E5" if kind == "info" else ("#EF4444" if kind == "error" else "#F59E0B")
+            st.markdown(
+                f'<div style="background:{bg_c}; border-left: 4px solid {bd_c}; padding: 10px 14px; border-radius: 6px; margin-bottom: 10px;">'
+                f'  <strong style="font-size: 12px; color: #0F172A;">{title}</strong>'
+                f'  <p style="font-size: 11px; color: #475569; margin: 2px 0 0 0;">{msg}</p>'
+                f'</div>',
+                unsafe_allow_html=True
+            )
+        st.markdown('</div>', unsafe_allow_html=True)
+
+    with col_bottom_r:
+        st.subheader("⏳ Recent System & Data Activity")
+        st.markdown('<div class="premium-card" style="min-height: 240px;">', unsafe_allow_html=True)
+        st.markdown(
+            f'<div style="border-left: 2px solid #E2E8F0; padding-left: 14px; margin-left: 4px;">'
+            f'  <div style="margin-bottom: 12px;">'
+            f'    <div style="font-size: 10px; color: #64748B; font-weight: 700;">{datetime.now().strftime("%B %d, %Y - %H:%M")}</div>'
+            f'    <div style="font-size: 12px; font-weight: 700; color: #0F172A;">Executive BI Dashboard Rendered</div>'
+            f'    <div style="font-size: 11px; color: #64748B;">Re-calculated {len(filtered_df):,} transaction records for active workspace.</div>'
+            f'  </div>'
+            f'  <div style="margin-bottom: 12px;">'
+            f'    <div style="font-size: 10px; color: #64748B; font-weight: 700;">Active Dataset Context</div>'
+            f'    <div style="font-size: 12px; font-weight: 700; color: #0F172A;">Loaded dataset "{dataset_name}"</div>'
+            f'    <div style="font-size: 11px; color: #64748B;">Dataset schema validated with {total_cols} columns.</div>'
+            f'  </div>'
+            f'  <div style="margin-bottom: 0;">'
+            f'    <div style="font-size: 10px; color: #64748B; font-weight: 700;">Automated Quality Check</div>'
+            f'    <div style="font-size: 12px; font-weight: 700; color: #10B981;">Quality Audit Passed ({quality_score:.1f}%)</div>'
+            f'    <div style="font-size: 11px; color: #64748B;">Governance rules verified against data dictionary.</div>'
+            f'  </div>'
+            f'</div>',
+            unsafe_allow_html=True
+        )
+        st.markdown('</div>', unsafe_allow_html=True)

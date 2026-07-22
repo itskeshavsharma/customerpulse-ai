@@ -5,10 +5,32 @@ from database.connection import SessionLocal
 from models.dataset import Dataset
 from services.analytics_service import generate_synthetic_analytics_data
 
+from utils.session_manager import validate_and_restore_session, update_persistent_session_data, create_persistent_session
+
 def get_session_state():
     if "app_state" not in st.session_state:
         st.session_state["app_state"] = {}
-    return st.session_state["app_state"]
+    
+    state = st.session_state["app_state"]
+    
+    # Auto-restore persistent session if st.session_state is fresh/cleared (e.g. browser refresh)
+    if not state.get("authenticated", False):
+        session_info = validate_and_restore_session()
+        if session_info:
+            state["authenticated"] = True
+            state["email"] = session_info["email"]
+            state["role"] = session_info["role"]
+            state["session_token"] = session_info["session_id"]
+            if session_info.get("extra_data"):
+                for k, v in session_info["extra_data"].items():
+                    if k not in state:
+                        state[k] = v
+            # Set default page if not present
+            if "current_page" not in st.session_state:
+                st.session_state["current_page"] = state.get("saved_current_page", "vendor_dashboard" if session_info["role"] == "Vendor" else "dashboard")
+                
+    return state
+
 
 def verify_authentication():
     state = get_session_state()

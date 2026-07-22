@@ -1,5 +1,6 @@
 import streamlit as st
 from utils.state import get_session_state
+from utils.session_manager import revoke_session
 
 # Page registry mapping keys to labels and icons
 # Page registry mapping keys to labels
@@ -94,6 +95,8 @@ def render_sidebar():
         )
 
         if st.button("Sign Out", use_container_width=True, key="sidebar_logout_btn"):
+            token = state.get("session_token")
+            revoke_session(token)
             state.clear()
             for key in list(st.session_state.keys()):
                 del st.session_state[key]

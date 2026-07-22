@@ -20,6 +20,7 @@ from utils.logger import logger
 from utils.navigation import render_sidebar
 from utils.state import get_session_state
 from utils.theme import load_theme
+from utils.session_manager import create_persistent_session, update_persistent_session_data
 
 
 def initialize_database():
@@ -490,7 +491,13 @@ def render_login():
                             state["authenticated"] = True
                             state["email"] = user["email"]
                             state["role"] = user["role"]
-                            st.session_state["current_page"] = "vendor_dashboard" if user["role"] == "Vendor" else "dashboard"
+                            default_p = "vendor_dashboard" if user["role"] == "Vendor" else "dashboard"
+                            st.session_state["current_page"] = default_p
+                            state["saved_current_page"] = default_p
+                            
+                            # Create persistent session token
+                            token = create_persistent_session(user["email"], user["role"], extra_state=state)
+                            state["session_token"] = token
                             st.rerun()
                         else:
                             st.error("Your credentials or selected role are incorrect.")
@@ -514,6 +521,12 @@ def main():
     if not state.get("authenticated", False):
         render_login()
         return
+
+    # Sync current page state to persistent session data
+    if "current_page" in st.session_state:
+        state["saved_current_page"] = st.session_state["current_page"]
+        if state.get("session_token"):
+            update_persistent_session_data(state["session_token"], state)
 
     render_sidebar()
     page_modules = {

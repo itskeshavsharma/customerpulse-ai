@@ -69,15 +69,52 @@ def detect_encoding_and_delimiter(file_path: str):
             with open(file_path, 'r', encoding=enc) as f:
                 sample = f.read(4096)
             
+            import csv
+            delimiters_to_try = [',', ';', '|', '\t']
             delimiter = ','
-            for d in [',', ';', '\t']:
-                if d in sample:
-                    delimiter = d
-                    break
+            try:
+                dialect = csv.Sniffer().sniff(sample, delimiters="".join(delimiters_to_try))
+                delimiter = dialect.delimiter
+            except Exception:
+                counts = {d: sample.count(d) for d in delimiters_to_try}
+                if any(counts.values()):
+                    delimiter = max(counts, key=counts.get)
             
-            df = pd.read_csv(file_path, encoding=enc, sep=delimiter)
+            try:
+                df = pd.read_csv(file_path, encoding=enc, sep=delimiter, on_bad_lines='skip')
+            except Exception:
+                df = pd.read_csv(file_path, encoding=enc, sep=delimiter, engine='python', on_bad_lines='skip')
+
             if df is None:
                 continue
+                
+            # Verify and fallback
+            if len(df.columns) == 1:
+                first_col = str(df.columns[0])
+                for d in delimiters_to_try:
+                    if d in first_col and d != delimiter:
+                        try:
+                            test_df = pd.read_csv(file_path, encoding=enc, sep=d, on_bad_lines='skip')
+                            if len(test_df.columns) > 1:
+                                df = test_df
+                                delimiter = d
+                                break
+                        except Exception:
+                            pass
+                
+                # If still 1 column and contains commas, manually split
+                if len(df.columns) == 1 and ',' in str(df.columns[0]):
+                    try:
+                        col_name = df.columns[0]
+                        new_cols = col_name.split(',')
+                        df_split = df[col_name].astype(str).str.split(',', expand=True)
+                        if len(df_split.columns) == len(new_cols):
+                            df_split.columns = new_cols
+                            df = df_split
+                            delimiter = ','
+                    except Exception as split_err:
+                        logger.warning(f"Manual column split failed: {split_err}")
+
             if len(df.columns) == 0:
                 raise ValueError("File contains no valid columns.")
             if len(df) == 0:
